@@ -13,16 +13,24 @@ valtor_add_library(valtor_engine
     core/RigPlayer.cpp
     core/SignalPath.cpp
     core/UnitSlot.cpp
+    dsp/AllpassDiffuser.cpp
     dsp/Biquad.cpp
     dsp/Convolver.cpp
+    dsp/DelayLine.cpp
+    dsp/DelayTimeFade.cpp
     dsp/DotProduct.cpp
+    dsp/FeedbackDelayNetwork.cpp
     dsp/FeedbackDiodeClipper.cpp
     dsp/Oversampler.cpp
     dsp/SmoothedValue.cpp
     units/UnitRegistry.cpp
     units/amp/SparklingCleanAmpUnit.cpp
     units/cabinet/OpenBackCabinetUnit.cpp
+    units/delay/DigitalDelayUnit.cpp
     units/drive/MidPushOverdriveUnit.cpp
+    units/dynamics/NoiseGateUnit.cpp
+    units/eq/ParametricEqUnit.cpp
+    units/reverb/RoomReverbUnit.cpp
     units/utility/LevelUnit.cpp)
 
 # This one small loop dominates the load of a cabinet. Without optimisation it

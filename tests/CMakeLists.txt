@@ -6,18 +6,23 @@ add_executable(valtor_unit_tests
     unit/engine/BiquadTests.cpp
     unit/engine/ConvolverTests.cpp
     unit/engine/DecibelsTests.cpp
+    unit/engine/DelayLineTests.cpp
+    unit/engine/DigitalDelayUnitTests.cpp
     unit/engine/DotProductTests.cpp
     unit/engine/FeedbackDiodeClipperTests.cpp
     unit/engine/ImpulseResponseTests.cpp
     unit/engine/LevelUnitTests.cpp
     unit/engine/MidPushOverdriveUnitTests.cpp
     unit/engine/MusicalNoteTests.cpp
+    unit/engine/NoiseGateUnitTests.cpp
     unit/engine/OpenBackCabinetUnitTests.cpp
     unit/engine/OversamplerTests.cpp
+    unit/engine/ParametricEqUnitTests.cpp
     unit/engine/PeakMeterTests.cpp
     unit/engine/PitchDetectorTests.cpp
     unit/engine/PowerAmpTests.cpp
     unit/engine/RigPlayerTests.cpp
+    unit/engine/RoomReverbUnitTests.cpp
     unit/engine/SampleTapTests.cpp
     unit/engine/SignalPathTests.cpp
     unit/engine/SmoothedValueTests.cpp
