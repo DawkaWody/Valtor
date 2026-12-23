@@ -3,6 +3,7 @@
 #include "engine/units/delay/DigitalDelayUnit.h"
 #include "engine/units/dynamics/NoiseGateUnit.h"
 #include "engine/units/eq/ParametricEqUnit.h"
+#include "engine/units/reverb/RoomReverbUnit.h"
 #include "engine/units/utility/LevelUnit.h"
 
 #include <array>
@@ -17,11 +18,12 @@ std::unique_ptr<Unit> makeUnit() {
     return std::make_unique<UnitType>();
 }
 
-constexpr std::array<UnitFactory, 4> factories{
+constexpr std::array<UnitFactory, 5> factories{
     &makeUnit<DigitalDelayUnit>,
     &makeUnit<LevelUnit>,
     &makeUnit<NoiseGateUnit>,
     &makeUnit<ParametricEqUnit>,
+    &makeUnit<RoomReverbUnit>,
 };
 
 } // namespace
