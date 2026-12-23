@@ -1,6 +1,7 @@
 #include "engine/units/UnitRegistry.h"
 
 #include "engine/units/amp/SparklingCleanAmpUnit.h"
+#include "engine/units/cabinet/OpenBackCabinetUnit.h"
 #include "engine/units/drive/MidPushOverdriveUnit.h"
 #include "engine/units/utility/LevelUnit.h"
 
@@ -16,11 +17,12 @@ std::unique_ptr<Unit> makeUnit() {
     return std::make_unique<UnitType>();
 }
 
-constexpr std::array<UnitFactory, 3> factories{
+constexpr auto factories = std::to_array<UnitFactory>({
     &makeUnit<LevelUnit>,
     &makeUnit<MidPushOverdriveUnit>,
+    &makeUnit<OpenBackCabinetUnit>,
     &makeUnit<SparklingCleanAmpUnit>,
-};
+});
 
 } // namespace
 
