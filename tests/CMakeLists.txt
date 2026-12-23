@@ -5,13 +5,14 @@ add_executable(valtor_unit_tests
     support/AllocationGuard.cpp
     unit/engine/BiquadTests.cpp
     unit/engine/DecibelsTests.cpp
+    unit/engine/LevelUnitTests.cpp
+    unit/engine/NoiseGateUnitTests.cpp
     unit/engine/PeakMeterTests.cpp
     unit/engine/RigPlayerTests.cpp
-    unit/engine/UnitSlotTests.cpp
     unit/engine/SignalPathTests.cpp
     unit/engine/SmoothedValueTests.cpp
     unit/engine/UnitContractTests.cpp
-    unit/engine/LevelUnitTests.cpp
+    unit/engine/UnitSlotTests.cpp
     unit/model/RigControllerTests.cpp
     unit/model/RigStateTests.cpp
     unit/support/AllocationGuardTests.cpp)

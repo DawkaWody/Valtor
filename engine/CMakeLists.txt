@@ -7,4 +7,5 @@ valtor_add_library(valtor_engine
     dsp/Biquad.cpp
     dsp/SmoothedValue.cpp
     units/UnitRegistry.cpp
+    units/dynamics/NoiseGateUnit.cpp
     units/utility/LevelUnit.cpp)
