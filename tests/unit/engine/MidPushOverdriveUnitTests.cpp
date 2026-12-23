@@ -122,6 +122,9 @@ TEST_CASE("MidPushOverdriveUnit knobs move without clicks", "[engine][units]") {
     constexpr Tone tone{.frequency = 110.0, .amplitude = 0.01};
     MidPushOverdriveUnit unit;
     unit.prepare({.sampleRate = tone.sampleRate, .maximumBlockSize = 6000, .numChannels = 1});
+    // The limit below compares with the input, so the output has to be about as loud.
+    unit.setParameter(MidPushOverdriveUnit::level, 5.0F);
+    unit.reset();
 
     const auto output = playToneWithKnobJumps(unit, tone, parameter, 1.0F, 9.0F);
 

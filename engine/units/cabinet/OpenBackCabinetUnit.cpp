@@ -167,9 +167,11 @@ void OpenBackCabinetUnit::prepare(const ProcessSpec& spec) {
         response = makeImpulseResponse(builtIn.samples, builtIn.sampleRate, sampleRate);
     }
 
+    // Without any usable response the sound passes through unchanged.
+    const auto playable = response.value_or(std::vector{1.0F});
     channels.assign(static_cast<std::size_t>(spec.numChannels), Channel{});
     for (auto& channel : channels) {
-        channel.convolver.prepare(response.value());
+        channel.convolver.prepare(playable);
     }
     lowCutOctaves.prepare(sampleRate);
     highCutOctaves.prepare(sampleRate);

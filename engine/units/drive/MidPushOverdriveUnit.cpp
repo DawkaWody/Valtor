@@ -11,21 +11,23 @@ namespace {
 
 constexpr std::array<std::string_view, 5> tags{"overdrive", "mids", "soft clip", "boost", "blues"};
 
-constexpr ParameterDescription knob(std::string_view id, std::string_view name) noexcept {
+constexpr ParameterDescription
+knob(std::string_view id, std::string_view name, float defaultValue) noexcept {
     return {
         .id = id,
         .name = name,
         .unitOfMeasure = "",
         .minimum = 0.0F,
         .maximum = 10.0F,
-        .defaultValue = 5.0F,
+        .defaultValue = defaultValue,
     };
 }
 
 constexpr std::array parameters{
-    knob("drive", "Drive"),
-    knob("tone", "Tone"),
-    knob("level", "Level"),
+    knob("drive", "Drive", 5.0F),
+    knob("tone", "Tone", 5.0F),
+    // Pushes the amp. At 5, a clean amp with scooped mids would get quieter.
+    knob("level", "Level", 7.0F),
 };
 
 constexpr UnitDescription midPushDescription{
