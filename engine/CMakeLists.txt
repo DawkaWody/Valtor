@@ -5,8 +5,11 @@ valtor_add_library(valtor_engine
     core/SignalPath.cpp
     core/UnitSlot.cpp
     dsp/Biquad.cpp
+    dsp/DelayLine.cpp
+    dsp/DelayTimeFade.cpp
     dsp/SmoothedValue.cpp
     units/UnitRegistry.cpp
+    units/delay/DigitalDelayUnit.cpp
     units/dynamics/NoiseGateUnit.cpp
     units/eq/ParametricEqUnit.cpp
     units/utility/LevelUnit.cpp)

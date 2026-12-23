@@ -5,6 +5,8 @@ add_executable(valtor_unit_tests
     support/AllocationGuard.cpp
     unit/engine/BiquadTests.cpp
     unit/engine/DecibelsTests.cpp
+    unit/engine/DelayLineTests.cpp
+    unit/engine/DigitalDelayUnitTests.cpp
     unit/engine/LevelUnitTests.cpp
     unit/engine/NoiseGateUnitTests.cpp
     unit/engine/ParametricEqUnitTests.cpp
