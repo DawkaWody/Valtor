@@ -9,9 +9,12 @@ add_executable(valtor_unit_tests
     unit/engine/DotProductTests.cpp
     unit/engine/ImpulseResponseTests.cpp
     unit/engine/LevelUnitTests.cpp
+    unit/engine/MusicalNoteTests.cpp
     unit/engine/OpenBackCabinetUnitTests.cpp
     unit/engine/PeakMeterTests.cpp
+    unit/engine/PitchDetectorTests.cpp
     unit/engine/RigPlayerTests.cpp
+    unit/engine/SampleTapTests.cpp
     unit/engine/SignalPathTests.cpp
     unit/engine/SmoothedValueTests.cpp
     unit/engine/UnitContractTests.cpp

@@ -1,6 +1,9 @@
 # The sound engine. It must not depend on JUCE.
 valtor_add_library(valtor_engine
+    analysis/MusicalNote.cpp
     analysis/PeakMeter.cpp
+    analysis/PitchDetector.cpp
+    analysis/SampleTap.cpp
     cab/ImpulseResponse.cpp
     cab/WavReader.cpp
     core/RigPlayer.cpp
