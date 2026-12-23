@@ -11,8 +11,10 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
     { "name": "release", "displayName": "Linux release", "inherits": "linux-base",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" } },
-    { "name": "sanitize", "displayName": "Linux with memory checks", "inherits": "linux-base",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "VALTOR_SANITIZE": "ON" } },
+    { "name": "sanitize", "displayName": "Linux engine with memory checks", "inherits": "linux-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "VALTOR_SANITIZE": "ON", "VALTOR_BUILD_APP": "OFF" } },
+    { "name": "engine", "displayName": "Linux engine only, without JUCE", "inherits": "linux-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "VALTOR_BUILD_APP": "OFF" } },
     {
       "name": "windows", "displayName": "Windows (Visual Studio)", "inherits": "base",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
@@ -22,6 +24,7 @@
     { "name": "debug", "configurePreset": "debug" },
     { "name": "release", "configurePreset": "release" },
     { "name": "sanitize", "configurePreset": "sanitize" },
+    { "name": "engine", "configurePreset": "engine" },
     { "name": "windows-debug", "configurePreset": "windows", "configuration": "Debug" },
     { "name": "windows-release", "configurePreset": "windows", "configuration": "RelWithDebInfo" }
   ],
@@ -31,6 +34,7 @@
     { "name": "debug", "inherits": "test-base", "configurePreset": "debug" },
     { "name": "release", "inherits": "test-base", "configurePreset": "release" },
     { "name": "sanitize", "inherits": "test-base", "configurePreset": "sanitize" },
+    { "name": "engine", "inherits": "test-base", "configurePreset": "engine" },
     { "name": "windows-debug", "inherits": "test-base", "configurePreset": "windows", "configuration": "Debug" },
     { "name": "windows-release", "inherits": "test-base", "configurePreset": "windows", "configuration": "RelWithDebInfo" }
   ]

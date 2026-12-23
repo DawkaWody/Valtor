@@ -107,6 +107,18 @@ TEST_CASE("Every unit survives extreme settings without allocating", "[engine][u
     CHECK(allocations == 0);
 }
 
+TEST_CASE("Every unit prepared for stereo also plays mono", "[engine][units][contract]") {
+    const auto unit = nextUnit();
+    CAPTURE(unit->description().id);
+    unit->prepare({.sampleRate = 48000.0, .maximumBlockSize = blockSize, .numChannels = 2});
+    TestAudio audio{1, blockSize};
+    audio.fillWithSine(110.0F, 0.5F, 48000.0);
+
+    unit->process(audio.block());
+
+    CHECK(audio.isFinite());
+}
+
 TEST_CASE("Every unit accepts blocks of any size up to the maximum", "[engine][units][contract]") {
     const auto unit = nextUnit();
     const int size = GENERATE(0, 1, 17, blockSize);

@@ -13,7 +13,10 @@ FetchContent_Declare(nlohmann_json
     URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa
     SYSTEM)
 
-FetchContent_MakeAvailable(juce nlohmann_json)
+FetchContent_MakeAvailable(nlohmann_json)
+if(VALTOR_BUILD_APP)
+    FetchContent_MakeAvailable(juce)
+endif()
 
 if(VALTOR_BUILD_TESTS)
     FetchContent_Declare(Catch2

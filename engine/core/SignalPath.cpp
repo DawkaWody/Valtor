@@ -52,9 +52,7 @@ void SignalPath::process(AudioBlock block, int numInputChannels) noexcept {
     inputLevel.process(block.firstChannels(1));
     inputPeak.push(block.channel(0));
 
-    for (int channel = 1; channel < block.numChannels(); ++channel) {
-        std::ranges::copy(block.channel(0), block.channel(channel).begin());
-    }
+    rigPlayer.process(block);
 
     outputLevel.process(block);
     for (int channel = 0; channel < block.numChannels(); ++channel) {
@@ -63,7 +61,7 @@ void SignalPath::process(AudioBlock block, int numInputChannels) noexcept {
 }
 
 int SignalPath::latencySamples() const noexcept {
-    return inputLevel.latencySamples() + outputLevel.latencySamples();
+    return inputLevel.latencySamples() + rigPlayer.latencySamples() + outputLevel.latencySamples();
 }
 
 } // namespace valtor::engine

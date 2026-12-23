@@ -3,18 +3,26 @@ include(Catch)
 # Engine and model tests. They link no JUCE, which proves the separation.
 add_executable(valtor_unit_tests
     support/AllocationGuard.cpp
+    unit/engine/BiquadTests.cpp
     unit/engine/DecibelsTests.cpp
     unit/engine/PeakMeterTests.cpp
+    unit/engine/RigPlayerTests.cpp
+    unit/engine/UnitSlotTests.cpp
     unit/engine/SignalPathTests.cpp
     unit/engine/SmoothedValueTests.cpp
     unit/engine/UnitContractTests.cpp
     unit/engine/LevelUnitTests.cpp
+    unit/model/RigControllerTests.cpp
     unit/model/RigStateTests.cpp
     unit/support/AllocationGuardTests.cpp)
 target_compile_options(valtor_unit_tests PRIVATE ${VALTOR_STRICT_OPTIONS})
 target_link_libraries(valtor_unit_tests PRIVATE
     valtor_engine valtor_model Catch2::Catch2WithMain)
 catch_discover_tests(valtor_unit_tests DISCOVERY_MODE PRE_TEST)
+
+if(NOT VALTOR_BUILD_APP)
+    return()
+endif()
 
 # Tests of the plugin processor and interface, which need JUCE.
 juce_add_console_app(valtor_app_tests)
