@@ -47,14 +47,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Install packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes ninja-build libasound2-dev libjack-jackd2-dev \
-            libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev \
-            libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev
+      - run: sudo apt-get update && sudo apt-get install --yes ninja-build
       - run: cmake --preset sanitize
-      - run: cmake --build --preset sanitize --target valtor_unit_tests
+      - run: cmake --build --preset sanitize
       - run: ./build/sanitize/tests/valtor_unit_tests
 
   windows:
@@ -68,7 +63,18 @@ jobs:
         shell: bash
         run: |
           curl -sfLO "$PLUGINVAL_URL/pluginval_Windows.zip"
-          unzip -q pluginval_Windows.zip
+          7z x -y pluginval_Windows.zip > /dev/null
           plugin=$(find build/windows/plugin -name Valtor.vst3 | head -1)
           ./pluginval.exe --strictness-level 5 --skip-gui-tests --validate-in-process \
             --validate "$(cygpath -w "$PWD/$plugin")"
+      - name: Collect the app and plugin
+        shell: bash
+        run: |
+          mkdir -p download
+          cp "$(find build/windows/standalone -name Valtor.exe | head -1)" download/
+          cp -r "$(find build/windows/plugin -name Valtor.vst3 | head -1)" download/
+          cp LICENSE README.md external/THIRD_PARTY.md download/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Valtor-Windows
+          path: download
