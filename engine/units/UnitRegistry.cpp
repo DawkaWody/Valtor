@@ -1,6 +1,7 @@
 #include "engine/units/UnitRegistry.h"
 
 #include "engine/units/dynamics/NoiseGateUnit.h"
+#include "engine/units/eq/ParametricEqUnit.h"
 #include "engine/units/utility/LevelUnit.h"
 
 #include <array>
@@ -15,9 +16,10 @@ std::unique_ptr<Unit> makeUnit() {
     return std::make_unique<UnitType>();
 }
 
-constexpr std::array<UnitFactory, 2> factories{
+constexpr std::array<UnitFactory, 3> factories{
     &makeUnit<LevelUnit>,
     &makeUnit<NoiseGateUnit>,
+    &makeUnit<ParametricEqUnit>,
 };
 
 } // namespace

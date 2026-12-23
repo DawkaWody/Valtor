@@ -7,6 +7,7 @@ add_executable(valtor_unit_tests
     unit/engine/DecibelsTests.cpp
     unit/engine/LevelUnitTests.cpp
     unit/engine/NoiseGateUnitTests.cpp
+    unit/engine/ParametricEqUnitTests.cpp
     unit/engine/PeakMeterTests.cpp
     unit/engine/RigPlayerTests.cpp
     unit/engine/SignalPathTests.cpp

@@ -8,4 +8,5 @@ valtor_add_library(valtor_engine
     dsp/SmoothedValue.cpp
     units/UnitRegistry.cpp
     units/dynamics/NoiseGateUnit.cpp
+    units/eq/ParametricEqUnit.cpp
     units/utility/LevelUnit.cpp)

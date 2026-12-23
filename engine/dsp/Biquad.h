@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/dsp/Denormals.h"
+
 namespace valtor::engine {
 
 /// Filter shapes from Robert Bristow-Johnson's Audio EQ Cookbook, normalised.
@@ -35,6 +37,12 @@ public:
     void reset() noexcept {
         state1 = 0.0;
         state2 = 0.0;
+    }
+
+    /// Call this about once per block, so that a fading sound ends in true silence.
+    void removeDenormals() noexcept {
+        state1 = withoutDenormals(state1);
+        state2 = withoutDenormals(state2);
     }
 
     [[nodiscard]] double process(double input) noexcept {
