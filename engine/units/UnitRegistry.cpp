@@ -1,5 +1,7 @@
 #include "engine/units/UnitRegistry.h"
 
+#include "engine/units/amp/SparklingCleanAmpUnit.h"
+#include "engine/units/drive/MidPushOverdriveUnit.h"
 #include "engine/units/utility/LevelUnit.h"
 
 #include <array>
@@ -14,8 +16,10 @@ std::unique_ptr<Unit> makeUnit() {
     return std::make_unique<UnitType>();
 }
 
-constexpr std::array<UnitFactory, 1> factories{
+constexpr std::array<UnitFactory, 3> factories{
     &makeUnit<LevelUnit>,
+    &makeUnit<MidPushOverdriveUnit>,
+    &makeUnit<SparklingCleanAmpUnit>,
 };
 
 } // namespace
