@@ -27,7 +27,9 @@ endif()
 # Tests of the plugin processor and interface, which need JUCE.
 juce_add_console_app(valtor_app_tests)
 valtor_add_strict_sources(valtor_app_tests
+    app/ChainStripTests.cpp
     app/Main.cpp
+    app/UnitEditorTests.cpp
     app/ValtorEditorTests.cpp
     app/ValtorProcessorTests.cpp)
 # Sends failed JUCE assertions to the logger in app/Main.cpp, in release builds too.

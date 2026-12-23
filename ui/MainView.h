@@ -1,17 +1,24 @@
 #pragma once
 
 #include "engine/analysis/PeakMeter.h"
-#include "ui/components/LevelMeter.h"
+#include "model/rig/RigController.h"
+#include "ui/chain/ChainStrip.h"
+#include "ui/components/LevelControl.h"
+#include "ui/units/UnitEditor.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <functional>
+
 namespace valtor::ui {
 
-/// The main screen. For now it shows the input and output levels.
-class MainView : public juce::Component, private juce::Timer {
+/// The main screen: levels at the top, the chain below, and the selected unit
+/// large at the bottom.
+class MainView final : public juce::Component, private juce::Timer {
 public:
     MainView(
         juce::AudioProcessorValueTreeState& parameters,
+        model::RigController& rigController,
         engine::PeakMeter& inputPeakMeter,
         engine::PeakMeter& outputPeakMeter
     );
@@ -19,28 +26,22 @@ public:
     void paint(juce::Graphics& graphics) override;
     void resized() override;
 
+    /// Called after each finished change to the rig.
+    std::function<void()> onRigEdited;
+
 private:
-    /// A labelled knob with a level meter beside it.
-    struct LevelControl {
-        juce::Label label;
-        juce::Slider knob;
-        LevelMeter meter;
-        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
-    };
-
     void timerCallback() override;
-    void addControl(
-        LevelControl& control,
-        const juce::String& name,
-        juce::AudioProcessorValueTreeState& parameters,
-        const juce::String& parameterId
-    );
-    static void layOut(LevelControl& control, juce::Rectangle<int> area);
+    void showRig();
+    void showSelectedUnit();
+    void notifyEdited() const;
 
-    engine::PeakMeter& inputPeak;
-    engine::PeakMeter& outputPeak;
+    model::RigController& rig;
+    int shownRevision;
     LevelControl input;
     LevelControl output;
+    ChainStrip chain;
+    UnitEditor unitEditor;
+    juce::TooltipWindow tooltips{this};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainView)
 };

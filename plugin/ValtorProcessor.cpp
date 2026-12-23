@@ -1,6 +1,7 @@
 #include "plugin/ValtorProcessor.h"
 
 #include "engine/units/utility/LevelUnit.h"
+#include "model/rig/DefaultRig.h"
 #include "model/rig/ParameterIds.h"
 #include "plugin/ValtorEditor.h"
 
@@ -50,10 +51,21 @@ ValtorProcessor::ValtorProcessor()
       )
     , parameters(*this, nullptr, "parameters", makeParameterLayout())
     , inputLevelDb(*parameters.getRawParameterValue(ids::inputLevel))
-    , outputLevelDb(*parameters.getRawParameterValue(ids::outputLevel)) {}
+    , outputLevelDb(*parameters.getRawParameterValue(ids::outputLevel)) {
+    rig.restore(model::defaultRig().units);
+}
+
+void ValtorProcessor::notifyRigEdited() {
+    updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
+}
 
 void ValtorProcessor::prepareToPlay(double sampleRate, int maximumBlockSize) {
     signalPath.prepare(sampleRate, maximumBlockSize, getTotalNumOutputChannels());
+    rig.prepare({
+        .sampleRate = sampleRate,
+        .maximumBlockSize = maximumBlockSize,
+        .numChannels = getTotalNumOutputChannels(),
+    });
     applyParameters();
     signalPath.reset();
     setLatencySamples(signalPath.latencySamples());
@@ -98,12 +110,17 @@ void ValtorProcessor::setStateInformation(const void* data, int sizeInBytes) {
 }
 
 model::RigState ValtorProcessor::currentState() const {
-    return {.inputLevelDb = inputLevelDb.load(), .outputLevelDb = outputLevelDb.load()};
+    return {
+        .inputLevelDb = inputLevelDb.load(),
+        .outputLevelDb = outputLevelDb.load(),
+        .units = rig.state(),
+    };
 }
 
 void ValtorProcessor::restore(const model::RigState& state) {
     setParameterValue(parameters, ids::inputLevel, state.inputLevelDb);
     setParameterValue(parameters, ids::outputLevel, state.outputLevelDb);
+    rig.restore(state.units);
 }
 
 juce::AudioProcessorEditor* ValtorProcessor::createEditor() {

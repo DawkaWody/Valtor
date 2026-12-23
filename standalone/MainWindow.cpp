@@ -6,8 +6,8 @@ namespace valtor::standalone {
 
 namespace {
 
-constexpr int minimumWidth = 560;
-constexpr int minimumHeight = 320;
+constexpr int minimumWidth = 640;
+constexpr int minimumHeight = 540;
 constexpr int maximumWidth = 3840;
 constexpr int maximumHeight = 2160;
 

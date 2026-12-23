@@ -9,6 +9,8 @@ namespace valtor::standalone {
 
 namespace {
 
+constexpr auto soundKey = "lastSound";
+
 #if JUCE_WINDOWS
 constexpr auto settingsFolder = "Valtor";
 #else
@@ -33,6 +35,7 @@ public:
         settings.setStorageParameters(options);
 
         processor = std::make_unique<plugin::ValtorProcessor>();
+        restoreSound();
         session = std::make_unique<AudioSession>(*processor, *settings.getUserSettings());
         window = std::make_unique<MainWindow>(
             getApplicationName(), std::make_unique<StandaloneView>(*processor, *session)
@@ -43,11 +46,23 @@ public:
         // The window uses the session, and the session plays the processor.
         window.reset();
         session.reset();
+        saveSound();
         processor.reset();
         settings.closeFiles();
     }
 
 private:
+    void restoreSound() {
+        const auto json = settings.getUserSettings()->getValue(soundKey).toStdString();
+        processor->setStateInformation(json.data(), static_cast<int>(json.size()));
+    }
+
+    void saveSound() {
+        juce::MemoryBlock json;
+        processor->getStateInformation(json);
+        settings.getUserSettings()->setValue(soundKey, json.toString());
+    }
+
     juce::ApplicationProperties settings;
     std::unique_ptr<plugin::ValtorProcessor> processor;
     std::unique_ptr<AudioSession> session;

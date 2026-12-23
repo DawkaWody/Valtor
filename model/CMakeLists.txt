@@ -1,5 +1,6 @@
 # Rig data and file formats. It must not depend on JUCE.
 valtor_add_library(valtor_model
+    rig/DefaultRig.cpp
     rig/RigController.cpp
     rig/RigState.cpp)
 target_link_libraries(valtor_model
