@@ -5,7 +5,9 @@ valtor_add_library(valtor_engine
     core/SignalPath.cpp
     core/UnitSlot.cpp
     dsp/Biquad.cpp
+    dsp/FeedbackDiodeClipper.cpp
     dsp/Oversampler.cpp
     dsp/SmoothedValue.cpp
     units/UnitRegistry.cpp
+    units/drive/MidPushOverdriveUnit.cpp
     units/utility/LevelUnit.cpp)
