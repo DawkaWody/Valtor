@@ -6,6 +6,7 @@ juce_add_gui_app(ValtorApp
 
 valtor_add_strict_sources(ValtorApp
     MainWindow.cpp
+    SettingsFile.cpp
     StandaloneView.cpp
     ValtorApplication.cpp
     audio/AudioSession.cpp)

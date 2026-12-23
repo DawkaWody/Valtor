@@ -49,7 +49,9 @@ endif()
 juce_add_console_app(valtor_app_tests)
 valtor_add_strict_sources(valtor_app_tests
     app/ChainStripTests.cpp
+    ../standalone/SettingsFile.cpp
     app/Main.cpp
+    app/SettingsFileTests.cpp
     app/TunerViewTests.cpp
     app/UnitEditorTests.cpp
     app/ValtorEditorTests.cpp

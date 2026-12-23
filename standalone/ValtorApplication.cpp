@@ -1,5 +1,6 @@
 #include "plugin/ValtorProcessor.h"
 #include "standalone/MainWindow.h"
+#include "standalone/SettingsFile.h"
 #include "standalone/StandaloneView.h"
 #include "standalone/audio/AudioSession.h"
 
@@ -10,12 +11,6 @@ namespace valtor::standalone {
 namespace {
 
 constexpr auto soundKey = "lastSound";
-
-#if JUCE_WINDOWS
-constexpr auto settingsFolder = "Valtor";
-#else
-constexpr auto settingsFolder = "valtor";
-#endif
 
 } // namespace
 
@@ -28,15 +23,11 @@ public:
     bool moreThanOneInstanceAllowed() override { return false; }
 
     void initialise(const juce::String& /*commandLine*/) override {
-        juce::PropertiesFile::Options options;
-        options.applicationName = "Valtor";
-        options.filenameSuffix = ".settings";
-        options.folderName = settingsFolder;
-        settings.setStorageParameters(options);
+        settings = openSettings();
 
         processor = std::make_unique<plugin::ValtorProcessor>();
         restoreSound();
-        session = std::make_unique<AudioSession>(*processor, *settings.getUserSettings());
+        session = std::make_unique<AudioSession>(*processor, *settings);
         window = std::make_unique<MainWindow>(
             getApplicationName(), std::make_unique<StandaloneView>(*processor, *session)
         );
@@ -48,22 +39,22 @@ public:
         session.reset();
         saveSound();
         processor.reset();
-        settings.closeFiles();
+        settings.reset();
     }
 
 private:
     void restoreSound() {
-        const auto json = settings.getUserSettings()->getValue(soundKey).toStdString();
+        const auto json = settings->getValue(soundKey).toStdString();
         processor->setStateInformation(json.data(), static_cast<int>(json.size()));
     }
 
     void saveSound() {
         juce::MemoryBlock json;
         processor->getStateInformation(json);
-        settings.getUserSettings()->setValue(soundKey, json.toString());
+        settings->setValue(soundKey, json.toString());
     }
 
-    juce::ApplicationProperties settings;
+    std::unique_ptr<juce::PropertiesFile> settings;
     std::unique_ptr<plugin::ValtorProcessor> processor;
     std::unique_ptr<AudioSession> session;
     std::unique_ptr<MainWindow> window;
