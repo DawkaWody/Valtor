@@ -1,10 +1,23 @@
 # The sound engine. It must not depend on JUCE.
 valtor_add_library(valtor_engine
     analysis/PeakMeter.cpp
+    cab/ImpulseResponse.cpp
+    cab/WavReader.cpp
     core/RigPlayer.cpp
     core/SignalPath.cpp
     core/UnitSlot.cpp
     dsp/Biquad.cpp
+    dsp/Convolver.cpp
+    dsp/DotProduct.cpp
     dsp/SmoothedValue.cpp
     units/UnitRegistry.cpp
+    units/cabinet/OpenBackCabinetUnit.cpp
     units/utility/LevelUnit.cpp)
+
+# This one small loop dominates the load of a cabinet. Without optimisation it
+# takes half a processor core, so a debug build could not play in real time.
+# Visual Studio cannot combine optimisation with the runtime checks of its debug
+# builds.
+if(NOT MSVC)
+    set_source_files_properties(dsp/DotProduct.cpp PROPERTIES COMPILE_OPTIONS "-O3")
+endif()
