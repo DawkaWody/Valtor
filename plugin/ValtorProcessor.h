@@ -24,6 +24,8 @@ public:
 
     [[nodiscard]] engine::PeakMeter& outputMeter() { return signalPath.outputMeter(); }
 
+    [[nodiscard]] const engine::SampleTap& inputTap() const { return signalPath.inputTap(); }
+
     void prepareToPlay(double sampleRate, int maximumBlockSize) override;
 
     void releaseResources() override {}

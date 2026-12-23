@@ -4,6 +4,7 @@
 #include "model/rig/RigController.h"
 #include "ui/chain/ChainStrip.h"
 #include "ui/components/LevelControl.h"
+#include "ui/components/TunerView.h"
 #include "ui/units/UnitEditor.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -12,15 +13,21 @@
 
 namespace valtor::ui {
 
-/// The main screen: levels at the top, the chain below, and the selected unit
+/// What the main screen shows of the running sound.
+struct SoundSources {
+    engine::PeakMeter& inputPeak;
+    engine::PeakMeter& outputPeak;
+    TunerSource tuner;
+};
+
+/// The main screen: levels and tuner at the top, the chain below, and the selected unit
 /// large at the bottom.
 class MainView final : public juce::Component, private juce::Timer {
 public:
     MainView(
         juce::AudioProcessorValueTreeState& parameters,
         model::RigController& rigController,
-        engine::PeakMeter& inputPeakMeter,
-        engine::PeakMeter& outputPeakMeter
+        const SoundSources& sources
     );
 
     void paint(juce::Graphics& graphics) override;
@@ -39,6 +46,7 @@ private:
     int shownRevision;
     LevelControl input;
     LevelControl output;
+    TunerView tuner;
     ChainStrip chain;
     UnitEditor unitEditor;
     juce::TooltipWindow tooltips{this};

@@ -18,8 +18,13 @@ ValtorEditor::ValtorEditor(ValtorProcessor& valtorProcessor)
     , view(
           valtorProcessor.parameterState(),
           valtorProcessor.rigController(),
-          valtorProcessor.inputMeter(),
-          valtorProcessor.outputMeter()
+          {
+              .inputPeak = valtorProcessor.inputMeter(),
+              .outputPeak = valtorProcessor.outputMeter(),
+              .tuner = {.samples = valtorProcessor.inputTap(), .sampleRate = [&valtorProcessor] {
+                            return valtorProcessor.getSampleRate();
+                        }},
+          }
       ) {
     setLookAndFeel(&lookAndFeel);
     view.onRigEdited = [&valtorProcessor] { valtorProcessor.notifyRigEdited(); };

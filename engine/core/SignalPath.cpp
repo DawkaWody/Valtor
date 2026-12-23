@@ -51,6 +51,7 @@ void SignalPath::process(AudioBlock block, int numInputChannels) noexcept {
     mixInputToMono(block, numInputChannels);
     inputLevel.process(block.firstChannels(1));
     inputPeak.push(block.channel(0));
+    inputSamples.push(block.channel(0));
 
     rigPlayer.process(block);
 

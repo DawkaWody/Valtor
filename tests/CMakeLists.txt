@@ -44,6 +44,7 @@ juce_add_console_app(valtor_app_tests)
 valtor_add_strict_sources(valtor_app_tests
     app/ChainStripTests.cpp
     app/Main.cpp
+    app/TunerViewTests.cpp
     app/UnitEditorTests.cpp
     app/ValtorEditorTests.cpp
     app/ValtorProcessorTests.cpp)

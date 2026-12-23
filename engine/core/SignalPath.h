@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/analysis/PeakMeter.h"
+#include "engine/analysis/SampleTap.h"
 #include "engine/core/AudioBlock.h"
 #include "engine/core/RigPlayer.h"
 #include "engine/units/utility/LevelUnit.h"
@@ -27,6 +28,9 @@ public:
 
     [[nodiscard]] PeakMeter& inputMeter() noexcept { return inputPeak; }
 
+    /// The mono sound before the rig, for the tuner.
+    [[nodiscard]] const SampleTap& inputTap() const noexcept { return inputSamples; }
+
     [[nodiscard]] PeakMeter& outputMeter() noexcept { return outputPeak; }
 
 private:
@@ -35,6 +39,7 @@ private:
     LevelUnit outputLevel;
     PeakMeter inputPeak;
     PeakMeter outputPeak;
+    SampleTap inputSamples;
 };
 
 } // namespace valtor::engine

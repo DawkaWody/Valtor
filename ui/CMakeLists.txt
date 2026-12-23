@@ -5,6 +5,7 @@ valtor_add_library(valtor_ui
     chain/UnitTile.cpp
     components/LevelControl.cpp
     components/LevelMeter.cpp
+    components/TunerView.cpp
     theme/ValtorLookAndFeel.cpp
     units/CategoryStyle.cpp
     units/ParameterKnob.cpp

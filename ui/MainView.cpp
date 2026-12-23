@@ -11,6 +11,7 @@ constexpr int margin = 12;
 constexpr int levelsHeight = 110;
 constexpr int levelsWidth = 110;
 constexpr int chainHeight = 110;
+constexpr int tunerWidth = 360;
 constexpr int updatesPerSecond = 30;
 
 } // namespace
@@ -18,13 +19,13 @@ constexpr int updatesPerSecond = 30;
 MainView::MainView(
     juce::AudioProcessorValueTreeState& parameters,
     model::RigController& rigController,
-    engine::PeakMeter& inputPeakMeter,
-    engine::PeakMeter& outputPeakMeter
+    const SoundSources& sources
 )
     : rig(rigController)
     , shownRevision(rigController.structureRevision())
-    , input(TRANS("Input"), parameters, model::parameter_ids::inputLevel, inputPeakMeter)
-    , output(TRANS("Output"), parameters, model::parameter_ids::outputLevel, outputPeakMeter)
+    , input(TRANS("Input"), parameters, model::parameter_ids::inputLevel, sources.inputPeak)
+    , output(TRANS("Output"), parameters, model::parameter_ids::outputLevel, sources.outputPeak)
+    , tuner(sources.tuner)
     , chain(rigController)
     , unitEditor(rigController) {
     chain.onSelectionChanged = [this] { showSelectedUnit(); };
@@ -32,6 +33,7 @@ MainView::MainView(
     unitEditor.onEdited = [this] { notifyEdited(); };
     addAndMakeVisible(input);
     addAndMakeVisible(output);
+    addAndMakeVisible(tuner);
     addAndMakeVisible(chain);
     addAndMakeVisible(unitEditor);
     showSelectedUnit();
@@ -79,6 +81,9 @@ void MainView::resized() {
     auto levels = area.removeFromTop(levelsHeight);
     input.setBounds(levels.removeFromLeft(levelsWidth));
     output.setBounds(levels.removeFromRight(levelsWidth));
+    tuner.setBounds(levels.withSizeKeepingCentre(
+        juce::jmin(tunerWidth, levels.getWidth() - 2 * margin), levelsHeight
+    ));
     area.removeFromTop(margin);
     chain.setBounds(area.removeFromTop(chainHeight));
     area.removeFromTop(margin);
