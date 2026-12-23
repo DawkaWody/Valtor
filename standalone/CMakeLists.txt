@@ -1,0 +1,16 @@
+juce_add_gui_app(ValtorApp
+    PRODUCT_NAME "Valtor"
+    COMPANY_NAME "Valtor"
+    BUNDLE_ID "org.valtor.app"
+    MICROPHONE_PERMISSION_ENABLED TRUE)
+
+valtor_add_strict_sources(ValtorApp
+    MainWindow.cpp
+    StandaloneView.cpp
+    ValtorApplication.cpp
+    audio/AudioSession.cpp)
+target_compile_definitions(ValtorApp PRIVATE VALTOR_VERSION="${PROJECT_VERSION}")
+target_link_libraries(ValtorApp PRIVATE
+    valtor_plugin_core
+    juce::juce_audio_utils
+    juce::juce_recommended_config_flags)

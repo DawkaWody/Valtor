@@ -1,0 +1,109 @@
+# Valtor: Decisions
+
+Status: concept phase, 2026-12-23. The choices come from the concept interview. The "Consequence" notes are analysis added afterwards. Features are described in [FEATURES.md](FEATURES.md).
+
+## Product
+
+| # | Decision | Alternatives considered | Consequence |
+|---|---|---|---|
+| 1 | Free and open source | Closed source, paid, personal tool | Code and bundled content must all be legally redistributable |
+| 2 | GPLv3 | AGPLv3, permissive (MIT), decide with framework | Most open-source audio code can be reused. JUCE is AGPLv3, so released builds also carry AGPLv3 terms (see 36) |
+| 3 | Linux and Windows | n/a (original requirement) | macOS is not a target |
+| 4 | Fully offline | Optional update check, online preset library | Users learn about updates from their package manager or the project page |
+| 5 | Electric guitar and bass | Guitar only, adding acoustic | Bass needs its own amps, cabinets and clean blend options |
+| 6 | English, translatable | English and Polish, English only | Interface text must be separate from code from the start |
+
+## Use and integration
+
+| # | Decision | Alternatives considered | Consequence |
+|---|---|---|---|
+| 7 | Works as a plugin and routes live sound to other programs | Plugin only, hosting other plugins | "Used as a DAW in other programs" means running inside a DAW |
+| 8 | VST3 on both systems, LV2 on Linux only | LV2 on Windows; CLAP was offered and not chosen | Covers most DAWs; CLAP could be reconsidered if the framework makes it cheap |
+| 9 | Native routing with guided setup | Own virtual device, Linux only | Avoids a signed Windows driver, but Windows users must install a virtual cable |
+| 10 | One preset library for both versions | Separate libraries | Standalone and plugin must share one engine and preset format |
+| 11 | AUR package and portable archive on Linux | Flatpak, deb and rpm | Other distributions rely on the archive |
+
+## Sound
+
+| # | Decision | Alternatives considered | Consequence |
+|---|---|---|---|
+| 12 | Hybrid engine: circuit modelling, neural captures and IRs | Modelling only, captures first | Working knobs and realistic captures, but two technologies to maintain |
+| 13 | Amps can be built from sections | Front panel only, component swapping only | Amp sections must be modelled as separate, compatible parts |
+| 14 | Movable microphones plus user IRs | IR files only, fixed cabinets | Needs measurements at many positions, or a cabinet model |
+| 15 | In-app capture of amps and pedals in 1.0 | Load only, capture later | Needs an offline training system on both platforms |
+| 16 | Local training, GPU optional | Companion tool, export to other tools | Training without a GPU may be slow; it must not disturb live audio |
+| 17 | No blending between captured knob positions | Offered and not chosen | A capture is one fixed setting |
+| 18 | Mono in, stereo out | Stereo or dual input | Simpler input handling |
+| 19 | User-selectable quality | Latency first, quality first | Every unit must work in several quality levels |
+
+## Experience
+
+| # | Decision | Alternatives considered | Consequence |
+|---|---|---|---|
+| 20 | Chain with splits, plus graph view | Linear chain, splits only, graph only | Some graphs may not fit the chain view, so a fallback display is needed |
+| 21 | Descriptive names with a circuit hint | Descriptive only, invented names | Avoid brand names and trademarks in unit names |
+| 22 | Category tree with tags | Type only, rig position | Tags need a fixed vocabulary to stay useful |
+| 23 | Small curated preset set, with file sharing | Own presets only, no sharing | Avoids the "hundreds of presets" problem |
+| 24 | Modern look with gear feel | Realistic gear, minimal | No photo-like artwork per unit |
+| 25 | Resizable window with focus view | All units visible, switchable views | No dedicated performance view |
+| 26 | Undo and redo, no A/B compare | Both, neither | None |
+
+## Recording and control
+
+| # | Decision | Alternatives considered | Consequence |
+|---|---|---|---|
+| 27 | Recorder with practice tools | Simple recorder, light multitrack, full DAW | Mixing happens in a real DAW |
+| 28 | Takes store dry, wet and rig | Without rig, wet only | Tone can be changed later; files are larger |
+| 29 | Sessions with takes | Flat list | Needs a session format |
+| 30 | Scenes and modulators | Keyboard shortcuts were offered and not chosen | Scenes must preload to switch without gaps |
+| 31 | MIDI after 1.0 | In 1.0, never | See risk 3 |
+
+## Scope
+
+| # | Decision | Alternatives considered | Consequence |
+|---|---|---|---|
+| 32 | Large 1.0: about 10 amps, 20 cabinets, 50+ effects | Small, medium | Long road to 1.0 |
+| 33 | Usable milestones along the way | Public 0.x versions, capture after 1.0, all at once | Milestone builds are not promised as public releases |
+
+## Technical targets
+
+| # | Decision | Alternatives considered | Consequence |
+|---|---|---|---|
+| 34 | Under 10 ms from note to sound at normal quality | None discussed | Includes the audio interface and buffers, so little time is left for processing delay |
+| 35 | ASIO on Windows, with WASAPI as fallback | ASIO only | Works without an ASIO driver, but the 10 ms target may not be met on WASAPI. The ASIO SDK has a GPLv3 option and the VST3 SDK (3.8 and later) is MIT, so both fit decision 2. Using the ASIO or VST names and logos must follow Steinberg's trademark rules |
+
+## Technology and structure
+
+Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
+
+| # | Decision | Alternatives considered | Consequence |
+|---|---|---|---|
+| 36 | JUCE 9 with C++ | DPF, Rust (nice-plug) | One framework for all formats. Chosen as JUCE 8; 9 is the current version with the same licence |
+| 37 | Interface drawn with JUCE | Web interface | One language, no embedded browser |
+| 38 | Capture training as an optional add-on | Bundled, own C++ trainer | Small main download; users install the add-on separately |
+| 39 | Modelling detail chosen per unit | Detailed everywhere, simplified everywhere | Effort goes where it is most audible |
+| 40 | One repository with separate modules | One codebase, several repositories | Engine is independent of JUCE and testable alone |
+| 41 | GitHub with automatic builds | Codeberg or GitLab, local only | Linux and Windows are checked on every change |
+| 42 | Claude writes most of the code | User writes C++ | Strong automated tests and documentation are required |
+| 43 | Windows tested on the user's own machine | Virtual machine, automatic builds only | ASIO and latency can be tested on real hardware |
+
+## Risks
+
+1. **Scope.** Large content, an amp builder and in-app capture together are the main threat to finishing. If time runs short, moving capture creation after 1.0 is the cleanest cut, because loading captures would still work.
+2. **Content rights.** Cabinet measurements, IRs, captures and presets need licences that allow redistribution, or must be recorded for the project.
+3. **Hands-free use.** Without MIDI, the looper, wah and pitch bend are awkward to play live. Modulators, DAW automation, count-in and start-on-first-note only partly help.
+4. **Latency.** Neural captures, parallel amps and high quality modes compete for the same processing time.
+5. **Similarity to real gear.** Circuit hints must inform without implying endorsement by a brand.
+
+## Open questions
+
+### Before building the sound content
+- Will cabinet data be recorded, sourced from open collections or modelled?
+- Which audio interface and real gear are available for testing captures?
+- Which 10 amps, 20 cabinets and 50+ effects make the final list?
+
+### Can wait
+- Will milestone builds be shared publicly?
+- How should "suggest variations" work: random within limits, or guided by tags?
+- What is the final list of tags?
+- Is "Valtor" the final name, and is it free to use?

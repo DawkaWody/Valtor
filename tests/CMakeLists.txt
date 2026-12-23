@@ -1,0 +1,31 @@
+include(Catch)
+
+# Engine and model tests. They link no JUCE, which proves the separation.
+add_executable(valtor_unit_tests
+    support/AllocationGuard.cpp
+    unit/engine/DecibelsTests.cpp
+    unit/engine/PeakMeterTests.cpp
+    unit/engine/SignalPathTests.cpp
+    unit/engine/SmoothedValueTests.cpp
+    unit/engine/UnitContractTests.cpp
+    unit/engine/LevelUnitTests.cpp
+    unit/model/RigStateTests.cpp
+    unit/support/AllocationGuardTests.cpp)
+target_compile_options(valtor_unit_tests PRIVATE ${VALTOR_STRICT_OPTIONS})
+target_link_libraries(valtor_unit_tests PRIVATE
+    valtor_engine valtor_model Catch2::Catch2WithMain)
+catch_discover_tests(valtor_unit_tests DISCOVERY_MODE PRE_TEST)
+
+# Tests of the plugin processor and interface, which need JUCE.
+juce_add_console_app(valtor_app_tests)
+valtor_add_strict_sources(valtor_app_tests
+    app/Main.cpp
+    app/ValtorEditorTests.cpp
+    app/ValtorProcessorTests.cpp)
+# Sends failed JUCE assertions to the logger in app/Main.cpp, in release builds too.
+target_compile_definitions(valtor_app_tests PRIVATE JUCE_LOG_ASSERTIONS=1)
+target_link_libraries(valtor_app_tests PRIVATE
+    valtor_plugin_core
+    juce::juce_audio_utils
+    Catch2::Catch2)
+catch_discover_tests(valtor_app_tests DISCOVERY_MODE PRE_TEST)

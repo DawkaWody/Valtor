@@ -1,0 +1,168 @@
+# Valtor: App structure
+
+Status: 2026-12-23. The repository, build system and a basic app that passes sound through exist (steps 1 and 2 of section 10). Folders below appear when their first file is written. The overall approach (one repository, separate modules, engine independent of the framework) was chosen in the interview. The details are proposals.
+
+Related: [FEATURES.md](FEATURES.md), [DECISIONS.md](DECISIONS.md), [TECH.md](TECH.md), [CODING_STANDARDS.md](CODING_STANDARDS.md)
+
+## 1. Modules
+
+| Module | Responsibility | May depend on | JUCE |
+|---|---|---|---|
+| `engine` | All sound processing and the running signal graph | External audio libraries | No |
+| `model` | Rigs, presets, scenes, sessions, undo, file formats | `engine` unit descriptions | No |
+| `ui` | Shared interface: chain, graph, unit editors, browser | `model`, `engine` meters | Yes |
+| `plugin` | VST3 and LV2, and the processor and editor that the standalone app reuses | All of the above | Yes |
+| `standalone` | Devices, recording, practice tools, capture wizard | All of the above | Yes |
+| `trainer` | Capture training add-on | None; talks to the app through files and process output | No (Python) |
+
+Dependencies only point one way. `engine` never knows about presets or windows, so it can be tested without either.
+
+## 2. Folders
+
+```text
+Valtor/
+├── CMakeLists.txt
+├── CLAUDE.md               Working rules for Claude
+├── LICENSE
+├── plan/                   Concept documents
+├── cmake/                  Shared build settings
+├── scripts/                Checks to run before a change is done
+├── engine/
+│   ├── core/               Signal graph, parameters, oversampling
+│   ├── dsp/                Shared filters, delays, circuit parts
+│   ├── units/
+│   │   ├── dynamics/
+│   │   ├── drive/
+│   │   ├── eq/
+│   │   ├── modulation/
+│   │   ├── delay/
+│   │   ├── reverb/
+│   │   ├── pitch/
+│   │   ├── filter/
+│   │   └── utility/        Level and other neutral tools
+│   ├── amp/                Preamp, tone stack and power amp sections
+│   ├── cab/                Cabinets, microphones, IR loading
+│   ├── neural/             NAM playback
+│   ├── modulators/         LFO, envelope follower, sequencer
+│   └── analysis/           Tuner, meters, spectrum
+├── model/
+│   ├── rig/                Chain, splits, scenes
+│   ├── library/            Presets, tags, search, bundles
+│   ├── session/            Takes, notes, tempo
+│   └── history/            Undo and redo
+├── ui/
+│   ├── theme/              Colours and look
+│   ├── components/         Knobs, switches, meters
+│   ├── chain/              Strip and focus view
+│   ├── graph/              Cable view
+│   ├── units/              Unit editors
+│   └── browser/
+├── plugin/
+├── standalone/
+│   ├── audio/              ASIO, WASAPI, JACK, live output setup
+│   ├── recorder/
+│   ├── practice/           Looper, metronome, backing tracks
+│   └── capture/            Capture wizard
+├── trainer/                Python add-on
+├── content/
+│   ├── presets/
+│   ├── cabinets/
+│   └── LICENSES.md         Source and licence of every item
+├── translations/
+├── tests/
+│   ├── unit/               Engine and model, without JUCE
+│   ├── app/                Processor and editor
+│   ├── sound/              Reference input and approved output
+│   └── performance/
+├── packaging/              AUR, archive, Windows installer
+├── external/               Pinned third-party libraries
+└── .github/workflows/      Automatic builds
+```
+
+## 3. Units
+
+Every amp, pedal and effect is a unit with the same shape, so 60 units don't become 60 special cases. Each has:
+
+- **Description:** permanent ID, name, category, tags, sound hint, circuit hint
+- **Parameters:** permanent ID, range, default, unit of measure
+- **Processor:** prepare, process, reset, reported delay
+- **Test set:** silence, extreme settings, sound reference, performance limit
+
+The browser, editor, presets and automation all read the description. A standard editor is generated from it, and only units that need more get a custom one.
+
+IDs never change after release, so old presets keep loading.
+
+## 4. Amps and cabinets
+
+- An amp is made of preamp, tone stack, power amp and cabinet sections with standard connections
+- Built-in amps are saved combinations of these sections; the amp builder edits the same data
+- A capture replaces the sections it covers: an amp head keeps the cabinet, a full amp hides it
+
+## 5. Signal flow
+
+```text
+Input > calibration > tuner tap > rig graph > master > output
+              |                                  |
+              +-- dry recording                  +-- wet recording, live output
+```
+
+- The rig is one graph. The chain and cable views are two ways to show it.
+- Graphs too complex for the chain view show the unusual part as a single block that opens in the cable view.
+- Parallel paths are time-aligned automatically when units have different delays.
+
+## 6. Threads
+
+| Thread | Work |
+|---|---|
+| Audio | Runs the prepared graph, nothing else |
+| Interface | Drawing and editing |
+| Loader | Builds graphs, reads captures and IRs |
+| Disk | Writes recordings, reads backing tracks |
+| Trainer | Separate process |
+
+An edit follows this path: the interface changes the rig, the loader prepares a new graph, and the audio thread switches to it with a short crossfade. Simple knob moves go straight to the audio thread through a lock-free queue.
+
+Scenes keep the units they need loaded, so switching has no gap. This costs memory and some processor time.
+
+## 7. Plugin automation
+
+DAWs work best with a fixed parameter list, but a Valtor rig can change at any time. The plugin therefore exposes:
+
+- A fixed set of automation slots, proposed as 128, that can be assigned to any knob or switch
+- Fixed parameters for scene, bypass, input and output level
+
+Assignments are saved with the rig.
+
+## 8. Where user data lives
+
+| | Linux | Windows |
+|---|---|---|
+| Presets, IRs, captures | `~/.local/share/valtor` | `%APPDATA%\Valtor` |
+| Settings | `~/.config/valtor` | `%APPDATA%\Valtor` |
+| Sessions | User's choice, default `~/Music/Valtor` | User's choice, default `Music\Valtor` |
+
+The standalone app and several plugin copies may use the library at once. Files are written in full before replacing the old version, and changes are picked up by the others.
+
+A DAW project stores the full rig. IRs and captures are referenced by content, with an option to embed them so the project works on another computer.
+
+## 9. Working rules
+
+The full rules are in [CODING_STANDARDS.md](CODING_STANDARDS.md). The most important ones:
+
+- Every unit ships with its tests and description
+- No allocation, locks or file access in the audio thread
+- `engine` and `model` never include JUCE
+- Approved sound references change only after you have listened to the difference
+- Every bundled sound file is listed in `content/LICENSES.md`
+- Interface text goes through the translation system
+
+## 10. First steps (milestone M1)
+
+1. Repository, build system and automatic builds on both systems
+2. Empty standalone app that passes sound through, used for the early checks in TECH.md
+3. Engine core with the unit interface and test tools
+4. First units: noise gate, mid-push overdrive, digital delay, room reverb, parametric EQ
+5. First amp and cabinet, with IR loading
+6. Chain strip, focus view and tuner
+
+M1 is done when you can play through one full rig on your Linux and Windows machines within the latency target.
