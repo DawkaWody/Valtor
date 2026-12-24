@@ -132,7 +132,7 @@ TEST_CASE("The cabinet's controls change its sound", "[engine][units]") {
     CHECK_THAT(change(3000.0), WithinAbs(-9.0, 0.3));
 }
 
-TEST_CASE("The cabinet's controls move without clicks", "[engine][units]") {
+TEST_CASE("The cabinet's cuts and level move without clicks", "[engine][units]") {
     const int parameter = GENERATE(
         int{OpenBackCabinetUnit::lowCut},
         int{OpenBackCabinetUnit::highCut},

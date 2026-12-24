@@ -34,6 +34,10 @@ public:
     /// The delay must be from 2 to the maximum minus 2.
     [[nodiscard]] float readBetween(int delaySamples, float fraction) const noexcept;
 
+    /// The sound this long before the sample pushed last, between samples too.
+    /// Any delay from 0 to the maximum minus 4.
+    [[nodiscard]] float readBeforeNewest(float delaySamples) const noexcept;
+
 private:
     // The size is a power of two, so that positions wrap around with a mask.
     std::vector<float> samples{0.0F};

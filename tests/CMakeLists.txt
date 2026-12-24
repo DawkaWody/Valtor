@@ -13,6 +13,7 @@ add_executable(valtor_unit_tests
     unit/engine/FeedbackDiodeClipperTests.cpp
     unit/engine/ImpulseResponseTests.cpp
     unit/engine/LevelUnitTests.cpp
+    unit/engine/MicrophoneTests.cpp
     unit/engine/MidPushOverdriveUnitTests.cpp
     unit/engine/MusicalNoteTests.cpp
     unit/engine/NoiseGateUnitTests.cpp
@@ -64,6 +65,7 @@ valtor_add_strict_sources(valtor_app_tests
     ../standalone/audio/SafeDeviceManager.cpp
     ../standalone/audio/SafePlayback.cpp
     app/Main.cpp
+    app/MicrophonePanelTests.cpp
     app/SafeDeviceManagerTests.cpp
     app/SafePlaybackTests.cpp
     app/RigUndoTests.cpp

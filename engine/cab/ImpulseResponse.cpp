@@ -5,6 +5,8 @@
 #include <complex>
 #include <cstddef>
 #include <numbers>
+#include <numeric>
+#include <utility>
 
 namespace valtor::engine {
 
@@ -48,25 +50,10 @@ std::span<const float> withoutLeadingSilence(std::span<const float> samples) {
     return {start, samples.end()};
 }
 
-/// The gain for pink noise in the main range of guitar. Pink noise is spread
-/// like music, with equal power in every octave.
-double guitarLoudness(std::span<const float> response, double sampleRate) {
-    const double octaves = std::log2(highestLoudnessFrequency / lowestLoudnessFrequency);
-    const int numSteps = static_cast<int>(octaves * loudnessStepsPerOctave);
-    double power = 0.0;
-    for (int step = 0; step <= numSteps; ++step) {
-        const double frequency =
-            lowestLoudnessFrequency * std::exp2(static_cast<double>(step) / loudnessStepsPerOctave);
-        const auto rotation = std::polar(1.0, -2.0 * pi * frequency / sampleRate);
-        std::complex<double> phase{1.0};
-        std::complex<double> sum;
-        for (const float sample : response) {
-            sum += static_cast<double>(sample) * phase;
-            phase *= rotation;
-        }
-        power += std::norm(sum);
-    }
-    return std::sqrt(power / (numSteps + 1));
+double loudness(std::span<const float> response, double sampleRate) {
+    const auto powers = loudnessSpectrum(response, sampleRate);
+    const double sum = std::accumulate(powers.begin(), powers.end(), 0.0);
+    return std::sqrt(sum / static_cast<double>(powers.size()));
 }
 
 void fadeOut(std::span<float> response, double sampleRate) {
@@ -80,6 +67,32 @@ void fadeOut(std::span<float> response, double sampleRate) {
 }
 
 } // namespace
+
+std::vector<double> loudnessFrequencies() {
+    const double octaves = std::log2(highestLoudnessFrequency / lowestLoudnessFrequency);
+    std::vector<double> frequencies(static_cast<std::size_t>(octaves * loudnessStepsPerOctave) + 1);
+    for (std::size_t step = 0; step < frequencies.size(); ++step) {
+        frequencies[step] =
+            lowestLoudnessFrequency * std::exp2(static_cast<double>(step) / loudnessStepsPerOctave);
+    }
+    return frequencies;
+}
+
+std::vector<double> loudnessSpectrum(std::span<const float> response, double sampleRate) {
+    auto powers = loudnessFrequencies();
+    for (double& value : powers) {
+        const double frequency = std::exchange(value, 0.0);
+        const auto rotation = std::polar(1.0, -2.0 * pi * frequency / sampleRate);
+        std::complex<double> phase{1.0};
+        std::complex<double> sum;
+        for (const float sample : response) {
+            sum += static_cast<double>(sample) * phase;
+            phase *= rotation;
+        }
+        value = std::norm(sum);
+    }
+    return powers;
+}
 
 std::vector<float> resample(std::span<const float> samples, double sourceRate, double targetRate) {
     if (sourceRate == targetRate || samples.empty()) {
@@ -126,14 +139,15 @@ makeImpulseResponse(std::span<const float> recording, double sourceRate, double 
     for (const float sample : response) {
         absoluteSum += std::abs(static_cast<double>(sample));
     }
-    const double loudness = guitarLoudness(response, sessionRate);
+    const double currentLoudness = loudness(response, sessionRate);
     // Written so that silence, an empty response and invalid numbers fail too.
-    const bool isUsable = std::isfinite(absoluteSum) && loudness > minimumUsefulShare * absoluteSum;
+    const bool isUsable =
+        std::isfinite(absoluteSum) && currentLoudness > minimumUsefulShare * absoluteSum;
     if (!isUsable) {
         return std::nullopt;
     }
     for (float& sample : response) {
-        sample = static_cast<float>(sample / loudness);
+        sample = static_cast<float>(sample / currentLoudness);
     }
     return response;
 }

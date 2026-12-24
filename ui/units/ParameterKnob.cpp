@@ -12,6 +12,8 @@ namespace {
 constexpr int labelHeight = 22;
 constexpr int valueWidth = 90;
 constexpr int valueHeight = 22;
+constexpr int barHeight = 24;
+constexpr float barOpacity = 0.5F;
 
 juce::NormalisableRange<double> rangeFor(const engine::ParameterDescription& description) {
     return {
@@ -39,7 +41,7 @@ juce::String textFor(double value) {
 
 ParameterKnob::ParameterKnob(const engine::ParameterDescription& description, juce::Colour colour) {
     const auto name = translated(description.name);
-    label.setText(name, juce::dontSendNotification);
+    setLabel(name);
     label.setJustificationType(juce::Justification::centred);
     label.setMinimumHorizontalScale(0.7F);
 
@@ -47,6 +49,7 @@ ParameterKnob::ParameterKnob(const engine::ParameterDescription& description, ju
     slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
     slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, valueWidth, valueHeight);
     slider.setColour(juce::Slider::rotarySliderFillColourId, colour);
+    slider.setColour(juce::Slider::trackColourId, colour.withAlpha(barOpacity));
     slider.setNormalisableRange(rangeFor(description));
     slider.textFromValueFunction = textFor;
     slider.setTextValueSuffix(
@@ -84,9 +87,19 @@ ParameterKnob::ParameterKnob(const engine::ParameterDescription& description, ju
 }
 
 void ParameterKnob::setAutomationSlot(int slot) {
-    const auto name = slider.getTitle();
+    automationSlot = slot;
+    updateLabel();
+}
+
+void ParameterKnob::setLabel(const juce::String& text) {
+    labelText = text;
+    updateLabel();
+}
+
+void ParameterKnob::updateLabel() {
+    const auto slotText = " [" + juce::String{automationSlot + 1} + "]";
     label.setText(
-        slot < 0 ? name : name + " [" + juce::String{slot + 1} + "]", juce::dontSendNotification
+        automationSlot < 0 ? labelText : labelText + slotText, juce::dontSendNotification
     );
 }
 
@@ -98,8 +111,26 @@ float ParameterKnob::value() const {
     return static_cast<float>(slider.getValue());
 }
 
+void ParameterKnob::setCompact(bool shouldBeCompact) {
+    if (shouldBeCompact == isCompact) {
+        return;
+    }
+    isCompact = shouldBeCompact;
+    slider.setSliderStyle(
+        isCompact ? juce::Slider::LinearBar : juce::Slider::RotaryHorizontalVerticalDrag
+    );
+    slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, valueWidth, valueHeight);
+    resized();
+}
+
 void ParameterKnob::resized() {
     auto area = getLocalBounds();
+    if (isCompact) {
+        area = area.withSizeKeepingCentre(area.getWidth(), labelHeight + barHeight);
+        label.setBounds(area.removeFromTop(labelHeight));
+        slider.setBounds(area.reduced(2, 0));
+        return;
+    }
     label.setBounds(area.removeFromTop(labelHeight));
     slider.setBounds(area);
 }

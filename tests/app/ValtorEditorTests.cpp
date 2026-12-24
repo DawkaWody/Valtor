@@ -34,6 +34,10 @@ TEST_CASE("ValtorEditor opens, resizes and draws", "[app][editor]") {
     CHECK(image.getHeight() == 620);
     saveForReview(image, "editor");
 
+    editor->setSize(640, 540); // The smallest size.
+    saveForReview(editor->createComponentSnapshot(editor->getLocalBounds()), "editor-smallest");
+    editor->setSize(920, 620);
+
     for (auto* child : editor->getChildren()) {
         if (auto* view = dynamic_cast<valtor::ui::MainView*>(child)) {
             using Page = valtor::ui::BrowserView::Page;

@@ -1,6 +1,7 @@
 #include "engine/dsp/DelayLine.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <cmath>
@@ -47,4 +48,19 @@ TEST_CASE("DelayLine reads accurately between samples", "[engine][dsp]") {
 
     // The last sample, at a delay of 1, has position 63.
     CHECK_THAT(result, WithinAbs(std::sin(step * (64.0F - 10.3F)), 1e-4));
+}
+
+TEST_CASE("DelayLine reads accurately right behind the newest sample", "[engine][dsp]") {
+    constexpr float step = 0.1F;
+    const float delay = GENERATE(0.0F, 0.3F, 0.99F, 1.0F, 1.5F, 7.25F);
+    CAPTURE(delay);
+    DelayLine line;
+    line.prepare(64);
+    for (int i = 0; i < 64; ++i) {
+        line.push(std::sin(step * static_cast<float>(i)));
+    }
+
+    const float result = line.readBeforeNewest(delay);
+
+    CHECK_THAT(result, WithinAbs(std::sin(step * (63.0F - delay)), 1e-4));
 }

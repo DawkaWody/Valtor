@@ -1,8 +1,10 @@
 #include "ui/units/UnitEditor.h"
 
-#include "engine/core/ParameterPosition.h"
+#include "engine/cab/MicrophoneParameters.h"
 #include "ui/theme/Colours.h"
 #include "ui/units/CategoryStyle.h"
+
+#include <utility>
 
 namespace valtor::ui {
 
@@ -16,6 +18,7 @@ constexpr int buttonGap = 8;
 constexpr int automateButtonWidth = 110;
 constexpr int fileRowHeight = 30;
 constexpr int fileButtonWidth = 130;
+constexpr int panelGap = 6;
 constexpr int knobWidth = 104;
 constexpr int knobHeight = 128;
 constexpr float titleFontSize = 22.0F;
@@ -77,8 +80,12 @@ UnitEditor::UnitEditor(model::RigController& rigController, AutomationHost* auto
 }
 
 void UnitEditor::show(const std::optional<model::UnitInfo>& unit) {
-    shownUnit = unit ? std::optional{unit->instanceId} : std::nullopt;
+    const auto previousUnit =
+        std::exchange(shownUnit, unit ? std::optional{unit->instanceId} : std::nullopt);
+    const auto previousPage =
+        microphonePanel ? std::optional{microphonePanel->page()} : std::nullopt;
     knobs.clear();
+    microphonePanel.reset();
 
     for (juce::Component* child :
          std::initializer_list<juce::Component*>{&circuitHint, &onButton, &removeButton}) {
@@ -99,8 +106,9 @@ void UnitEditor::show(const std::optional<model::UnitInfo>& unit) {
         soundHint.setText(translated(description.soundHint), juce::dontSendNotification);
         circuitHint.setText(translated(description.circuitHint), juce::dontSendNotification);
         onButton.setToggleState(!unit->isBypassed, juce::dontSendNotification);
-        for (int i = 0; i < static_cast<int>(description.parameters.size()); ++i) {
-            addKnob(*unit, i);
+        showControls(*unit);
+        if (microphonePanel && previousPage && previousUnit == shownUnit) {
+            microphonePanel->showPage(*previousPage);
         }
         showFile(*unit);
     } else {
@@ -112,41 +120,50 @@ void UnitEditor::show(const std::optional<model::UnitInfo>& unit) {
     repaint();
 }
 
-void UnitEditor::addKnob(const model::UnitInfo& unit, int index) {
-    const auto position = static_cast<std::size_t>(index);
-    auto knob = std::make_unique<ParameterKnob>(unit.description->parameters[position], colour);
-    knob->setValue(unit.parameters[position]);
-    knob->onValueChange = [this, id = unit.instanceId, index](float value) {
-        rig.setParameter(id, index, value);
-    };
-    const int slot = unit.automationSlots[position];
-    if (automation != nullptr && slot != engine::noAutomationSlot) {
-        const auto& parameter = unit.description->parameters[position];
-        knob->setAutomationSlot(slot);
-        knob->onEditStarted = [this, slot] { automation->beginMove(slot); };
-        knob->onValueChange = [this, id = unit.instanceId, index, slot, &parameter](float value) {
-            rig.setParameter(id, index, value);
-            automation->move(slot, engine::positionOfValue(parameter, value));
-        };
-        knob->onEditFinished = [this, slot] {
-            automation->endMove(slot);
-            notifyEdited();
-        };
-    } else {
-        knob->onEditFinished = [this] { notifyEdited(); };
+void UnitEditor::showControls(const model::UnitInfo& unit) {
+    const ParameterEdits edits{rig, automation, unit, [this] { notifyEdited(); }};
+    if (MicrophonePanel::canShow(unit)) {
+        microphonePanel = std::make_unique<MicrophonePanel>(edits, unit, colour);
+        addAndMakeVisible(*microphonePanel);
+        return;
     }
+    for (int i = 0; i < static_cast<int>(unit.description->parameters.size()); ++i) {
+        if (isUsed(unit, i)) {
+            addKnob(edits, unit, i);
+        }
+    }
+}
+
+/// Without a microphone panel, microphone parameters have no effect.
+bool UnitEditor::isUsed(const model::UnitInfo& unit, int index) {
+    const auto parameters = unit.description->parameters;
+    const auto position = static_cast<std::size_t>(index);
+    return position >= parameters.size() || MicrophonePanel::canShow(unit) ||
+           !engine::microphone_ids::isMicrophoneId(parameters[position].id);
+}
+
+void UnitEditor::addKnob(const ParameterEdits& edits, const model::UnitInfo& unit, int index) {
+    auto knob = std::make_unique<ParameterKnob>(edits.description(index), colour);
+    knob->setValue(unit.parameters[static_cast<std::size_t>(index)]);
+    knob->setAutomationSlot(edits.automationSlot(index));
+    knob->onEditStarted = [edits, index] { edits.begin(index); };
+    knob->onValueChange = [edits, index](float value) { edits.change(index, value); };
+    knob->onEditFinished = [edits, index] { edits.end(index); };
     addAndMakeVisible(*knob);
-    knobs.push_back(std::move(knob));
+    knobs.push_back({.index = index, .component = std::move(knob)});
 }
 
 void UnitEditor::updateValues(const model::UnitInfo& unit) {
-    if (unit.instanceId != shownUnit || unit.parameters.size() != knobs.size()) {
+    if (unit.instanceId != shownUnit) {
         return;
     }
     onButton.setToggleState(!unit.isBypassed, juce::dontSendNotification);
-    for (std::size_t i = 0; i < knobs.size(); ++i) {
-        if (!knobs[i]->isBeingDragged()) {
-            knobs[i]->setValue(unit.parameters[i]);
+    if (microphonePanel) {
+        microphonePanel->setValues(unit.parameters);
+    }
+    for (const auto& [index, knob] : knobs) {
+        if (!knob->isBeingDragged()) {
+            knob->setValue(unit.parameters[static_cast<std::size_t>(index)]);
         }
     }
 }
@@ -174,6 +191,9 @@ void UnitEditor::showAutomationMenu() {
         }
         const auto knobDescriptions = unit.description->parameters;
         for (std::size_t i = 0; i < unit.automationSlots.size(); ++i) {
+            if (!isUsed(unit, static_cast<int>(i))) {
+                continue;
+            }
             const int slot = unit.automationSlots[i];
             const bool isAssigned = slot != engine::noAutomationSlot;
             auto text = i < knobDescriptions.size() ? translated(knobDescriptions[i].name)
@@ -272,6 +292,9 @@ void UnitEditor::resized() {
         fileRow.removeFromLeft(buttonGap);
         fileLabel.setBounds(fileRow);
     }
+    if (microphonePanel) {
+        microphonePanel->setBounds(area.withTrimmedBottom(panelGap));
+    }
     layOutKnobs(area);
 }
 
@@ -287,7 +310,7 @@ void UnitEditor::layOutKnobs(juce::Rectangle<int> area) {
     const int height = rows > 0 ? juce::jmin(knobHeight, area.getHeight() / rows) : knobHeight;
     for (const auto& knob : knobs) {
         box.items.add(
-            juce::FlexItem(*knob)
+            juce::FlexItem(*knob.component)
                 .withWidth(static_cast<float>(knobWidth))
                 .withHeight(static_cast<float>(height))
         );

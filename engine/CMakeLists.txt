@@ -9,6 +9,8 @@ valtor_add_library(valtor_engine
     analysis/PitchDetector.cpp
     analysis/SampleTap.cpp
     cab/ImpulseResponse.cpp
+    cab/MicrophoneModel.cpp
+    cab/MicrophonePair.cpp
     cab/WavReader.cpp
     core/RigPlayer.cpp
     core/SignalPath.cpp

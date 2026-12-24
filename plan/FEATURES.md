@@ -61,7 +61,7 @@ Proposed split, 7 guitar and 3 bass:
 - Choice of cabinet, speaker and microphone type
 - One or more microphones, dragged around the speaker
 - Loading of the user's own impulse response (IR) files
-- Per-microphone level, pan, phase and delay alignment **(proposed)**
+- Per-microphone level, pan, polarity and delay alignment
 - Target for 1.0: about 20 cabinets, proposed as 15 guitar and 5 bass
 
 ## 6. Neural captures
