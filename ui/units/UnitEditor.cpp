@@ -82,7 +82,7 @@ void UnitEditor::show(const std::optional<model::UnitInfo>& unit) {
     const auto previousUnit =
         std::exchange(shownUnit, unit ? std::optional{unit->instanceId} : std::nullopt);
     const auto previousPage =
-        microphonePanel ? std::optional{microphonePanel->page()} : std::nullopt;
+        microphonePanel ? microphonePanel->page() : MicrophonePanel::Page::microphone1;
     knobs.clear();
     microphonePanel.reset();
 
@@ -112,8 +112,8 @@ void UnitEditor::show(const std::optional<model::UnitInfo>& unit) {
         circuitHint.setText(translated(description.circuitHint), juce::dontSendNotification);
         onButton.setToggleState(!unit->isBypassed, juce::dontSendNotification);
         showControls(*unit);
-        if (microphonePanel && previousPage && previousUnit == shownUnit) {
-            microphonePanel->showPage(*previousPage);
+        if (microphonePanel && previousUnit == shownUnit) {
+            microphonePanel->showPage(previousPage);
         }
         if (hasFile) {
             showFile(*unit);
