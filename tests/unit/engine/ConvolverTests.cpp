@@ -81,3 +81,19 @@ TEST_CASE("Convolver does not allocate while playing", "[engine][dsp]") {
 
     CHECK(guard.allocationCount() == 0);
 }
+
+TEST_CASE("Convolver remembers sound that it skipped", "[engine][dsp]") {
+    const auto response = noise(100, 1);
+    auto audio = noise(1000, 2);
+    auto expected = audio;
+    Convolver complete;
+    Convolver skipping;
+    complete.prepare(response);
+    skipping.prepare(response);
+
+    complete.process(expected);
+    skipping.skip(std::span{audio}.first(730));
+    skipping.process(std::span{audio}.subspan(730));
+
+    CHECK(std::ranges::equal(std::span{audio}.subspan(730), std::span{expected}.subspan(730)));
+}
