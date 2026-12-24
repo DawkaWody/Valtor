@@ -11,7 +11,7 @@ namespace {
 constexpr int padding = 16;
 constexpr int titleHeight = 32;
 constexpr int hintHeight = 20;
-constexpr int buttonWidth = 90;
+constexpr int buttonWidth = 100;
 constexpr int buttonGap = 8;
 constexpr int automateButtonWidth = 110;
 constexpr int fileRowHeight = 30;
@@ -80,10 +80,15 @@ void UnitEditor::show(const std::optional<model::UnitInfo>& unit) {
     shownUnit = unit ? std::optional{unit->instanceId} : std::nullopt;
     knobs.clear();
 
-    for (juce::Component* child :
-         std::initializer_list<juce::Component*>{&circuitHint, &onButton, &removeButton}) {
-        child->setVisible(unit.has_value());
-    }
+    const bool isPathMix = unit && unit->isPathMix;
+    circuitHint.setVisible(unit.has_value());
+    onButton.setVisible(unit.has_value() && !isPathMix);
+    removeButton.setVisible(unit.has_value());
+    removeButton.setButtonText(isPathMix ? TRANS("Remove path") : TRANS("Remove"));
+    removeButton.setTooltip(
+        isPathMix ? TRANS("Remove this path with its units. The other path stays in the chain.")
+                  : juce::String{}
+    );
     automateButton.setVisible(unit.has_value() && automation != nullptr);
     const bool hasFile = unit && unit->description->fileKind != engine::FileKind::none;
     fileLabel.setVisible(hasFile);
@@ -174,6 +179,9 @@ void UnitEditor::showAutomationMenu() {
         }
         const auto knobDescriptions = unit.description->parameters;
         for (std::size_t i = 0; i < unit.automationSlots.size(); ++i) {
+            if (unit.isPathMix && i == knobDescriptions.size()) {
+                continue; // A path has no switch.
+            }
             const int slot = unit.automationSlots[i];
             const bool isAssigned = slot != engine::noAutomationSlot;
             auto text = i < knobDescriptions.size() ? translated(knobDescriptions[i].name)

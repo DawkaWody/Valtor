@@ -1,6 +1,7 @@
 #pragma once
 
 #include "model/rig/RigController.h"
+#include "ui/chain/ChainLayout.h"
 #include "ui/chain/UnitTile.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -12,10 +13,11 @@
 
 namespace valtor::ui {
 
-/// The rig from left to right. Units are added, selected and moved here.
+/// The rig from left to right, with the paths of a split above each other. Units
+/// are added, selected and moved here.
 ///
-/// Keyboard: left and right select, with Ctrl they move the unit, space
-/// switches it on or off, and delete removes it.
+/// Keyboard: the arrow keys select, with Ctrl they move the unit, also into and
+/// out of paths. Space switches it on or off, and delete removes it.
 class ChainStrip final : public juce::Component {
 public:
     explicit ChainStrip(model::RigController& rigController);
@@ -26,8 +28,16 @@ public:
     /// Updates levels and bypass lights. Call it regularly.
     void updateTiles();
 
-    /// Puts a new unit after the selected one and selects it.
+    /// Splits the chain around the selected unit and selects the new path, so that
+    /// the next unit goes there.
+    void addSplit();
+
+    /// Puts a new unit after the selected one, or at the end of the selected path,
+    /// and selects it.
     void addUnit(std::string_view unitId);
+
+    /// Selects a unit and scrolls to it.
+    void showUnit(model::InstanceId id) { selectIndex(indexOf(id)); }
 
     [[nodiscard]] std::optional<model::InstanceId> selectedUnit() const { return selected; }
 
@@ -41,14 +51,18 @@ public:
     std::function<void()> onAddRequested;
 
 private:
-    /// Holds the tiles and draws the marker that shows where a unit will land.
+    /// Holds the tiles. Draws the signal lines behind them and the marker that
+    /// shows where a unit will land.
     class Row final : public juce::Component {
     public:
-        void setMarker(std::optional<int> x);
+        void setLines(std::vector<juce::Rectangle<int>> newLines);
+        void setMarker(std::optional<juce::Rectangle<int>> newMarker);
+        void paint(juce::Graphics& graphics) override;
         void paintOverChildren(juce::Graphics& graphics) override;
 
     private:
-        std::optional<int> markerX;
+        std::vector<juce::Rectangle<int>> lines;
+        std::optional<juce::Rectangle<int>> marker;
     };
 
     void addTile(const model::UnitInfo& unit);
@@ -56,19 +70,24 @@ private:
     void selectIndex(int index);
     void toggleBypass(model::InstanceId id);
     void removeSelected();
-    void drop(model::InstanceId id, int x);
+    void drop(model::InstanceId id, juce::Point<int> position);
+    void moveSelected(Direction direction);
+    void updateSplitButton();
+    [[nodiscard]] std::optional<engine::Place> placeOf(model::InstanceId id) const;
+    [[nodiscard]] engine::Place placeAfterSelected() const;
     void notifyEdited() const;
     [[nodiscard]] int indexOf(std::optional<model::InstanceId> id) const;
-    /// The gap between tiles nearest to x, from 0 to the number of tiles.
-    [[nodiscard]] int gapAt(int x) const;
 
     model::RigController& rig;
+    engine::Routing<model::UnitInfo> shownRig;
+    ChainLayout layout;
     std::optional<model::InstanceId> selected;
     int selectedIndex = 0;
     juce::Viewport viewport;
     Row row;
     std::vector<std::unique_ptr<UnitTile>> tiles;
     juce::TextButton addButton{"+"};
+    juce::TextButton splitButton;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ChainStrip)
 };

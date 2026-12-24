@@ -53,6 +53,8 @@ public:
     /// Shows the browser in place of the selected unit.
     void setBrowserOpen(bool shouldBeOpen);
 
+    void selectUnit(model::InstanceId id) { chain.showUnit(id); }
+
     [[nodiscard]] BrowserView& browserView() { return browser; }
 
     /// Called after each finished change to the rig.

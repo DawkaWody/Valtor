@@ -3,6 +3,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <tuple>
+
 using valtor::plugin::ValtorProcessor;
 
 namespace {
@@ -47,4 +50,36 @@ TEST_CASE("ValtorEditor opens, resizes and draws", "[app][editor]") {
     }
 
     processor.editorBeingDeleted(editor.get()); // Every owner of an editor must do this.
+}
+
+TEST_CASE("ValtorEditor shows a split at the default and minimum size", "[app][editor]") {
+    ValtorProcessor processor;
+    auto& rig = processor.rigController();
+    const auto unitCalled = [&rig](std::string_view id) {
+        const auto units = rig.units();
+        return std::ranges::find_if(
+                   units, [id](const auto& unit) { return unit.description->id == id; }
+        )->instanceId;
+    };
+    const auto cabinet = unitCalled("cabinet.openBack1x12");
+    const auto amp = unitCalled("amp.sparklingClean");
+    rig.addSplit(amp);
+    rig.moveUnit(cabinet, {1, 0, 0});
+    rig.addUnit("drive.midPushOverdrive", {0, 0, 1});
+    const std::unique_ptr<juce::AudioProcessorEditor> editor{processor.createEditorAndMakeActive()};
+
+    for (const auto& [width, height, name] :
+         {std::tuple{920, 620, "split"}, std::tuple{640, 540, "split-minimum"}}) {
+        editor->setSize(width, height);
+        for (auto* child : editor->getChildren()) {
+            if (auto* view = dynamic_cast<valtor::ui::MainView*>(child)) {
+                view->selectUnit(rig.layout().splits[0].paths[1].mix.instanceId);
+            }
+        }
+        const auto image = editor->createComponentSnapshot(editor->getLocalBounds());
+        CHECK(image.getWidth() == width);
+        saveForReview(image, name);
+    }
+
+    processor.editorBeingDeleted(editor.get());
 }
