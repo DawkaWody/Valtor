@@ -13,6 +13,7 @@ constexpr int toolbarButtonWidth = 80;
 constexpr int toolbarGap = 8;
 constexpr int levelsHeight = 110;
 constexpr int levelsWidth = 110;
+constexpr int scenesHeight = 28;
 constexpr int chainHeight = 110;
 constexpr int tunerWidth = 360;
 constexpr int updatesPerSecond = 30;
@@ -55,6 +56,17 @@ MainView::MainView(
         browser.showPage(browser.page());
         setBrowserOpen(!browser.isVisible());
     };
+    scenes.onSelected = [this](int scene) { selectScene(scene); };
+    scenes.onCopied = [this](int scene) {
+        rig.copySceneTo(scene);
+        recordEdit();
+        updateScenes();
+    };
+    scenes.onRenamed = [this](int scene, const juce::String& name) {
+        rig.renameScene(scene, name.toStdString());
+        recordEdit();
+        updateScenes();
+    };
     chain.onEdited = [this] { recordEdit(); };
     unitEditor.onEdited = [this] { recordEdit(); };
     undoButton.setButtonText(TRANS("Undo"));
@@ -69,9 +81,11 @@ MainView::MainView(
     addAndMakeVisible(input);
     addAndMakeVisible(output);
     addAndMakeVisible(tuner);
+    addAndMakeVisible(scenes);
     addAndMakeVisible(chain);
     addAndMakeVisible(unitEditor);
     showSelectedUnit();
+    updateScenes();
     updateHistoryButtons();
     startTimerHz(updatesPerSecond);
 }
@@ -107,6 +121,23 @@ void MainView::recordEdit() {
     }
 }
 
+void MainView::selectScene(int scene) {
+    const bool hasRigChanged = rig.selectScene(scene);
+    if (onSceneSelected) {
+        onSceneSelected();
+    }
+    if (hasRigChanged) {
+        recordEdit();
+    }
+    updateScenes();
+}
+
+void MainView::updateScenes() {
+    const auto current = rig.scenes();
+    history.followScene(current.selected); // The DAW may have switched as well.
+    scenes.update(current);
+}
+
 void MainView::goTo(const std::optional<model::RigSnapshot>& snapshot) {
     if (snapshot) {
         rig.restoreSnapshot(*snapshot);
@@ -138,6 +169,10 @@ bool MainView::keyPressed(const juce::KeyPress& key) {
         goTo(history.redo());
         return true;
     }
+    if (const auto scene = SceneBar::sceneForKey(key)) {
+        scenes.choose(*scene);
+        return true;
+    }
     return false;
 }
 
@@ -147,6 +182,7 @@ void MainView::timerCallback() {
     if (rig.structureRevision() != shownRevision) {
         showRig();
     }
+    updateScenes();
     updateHistoryButtons();
     input.updateMeter();
     output.updateMeter();
@@ -172,6 +208,8 @@ void MainView::resized() {
     tuner.setBounds(levels.withSizeKeepingCentre(
         juce::jmin(tunerWidth, levels.getWidth() - 2 * margin), levelsHeight
     ));
+    area.removeFromTop(margin);
+    scenes.setBounds(area.removeFromTop(scenesHeight));
     area.removeFromTop(margin);
     chain.setBounds(area.removeFromTop(chainHeight));
     area.removeFromTop(margin);

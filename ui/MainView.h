@@ -7,6 +7,7 @@
 #include "ui/chain/ChainStrip.h"
 #include "ui/components/LevelControl.h"
 #include "ui/components/TunerView.h"
+#include "ui/scenes/SceneBar.h"
 #include "ui/units/UnitEditor.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -34,8 +35,8 @@ struct SoundSources {
     TunerSource tuner;
 };
 
-/// The main screen: levels and tuner at the top, the chain below, and the selected unit
-/// or the browser large at the bottom.
+/// The main screen: levels and tuner at the top, the scenes and the chain below,
+/// and the selected unit or the browser large at the bottom.
 class MainView final : public juce::Component, private juce::Timer {
 public:
     MainView(
@@ -47,7 +48,8 @@ public:
     void paint(juce::Graphics& graphics) override;
     void resized() override;
 
-    /// Ctrl+Z goes back. Ctrl+Shift+Z or Ctrl+Y goes forward.
+    /// The number keys choose a scene. Ctrl+Z goes back. Ctrl+Shift+Z or Ctrl+Y
+    /// goes forward.
     bool keyPressed(const juce::KeyPress& key) override;
 
     /// Shows the browser in place of the selected unit.
@@ -57,8 +59,13 @@ public:
 
     [[nodiscard]] BrowserView& browserView() { return browser; }
 
+    [[nodiscard]] SceneBar& sceneBar() { return scenes; }
+
     /// Called after each finished change to the rig.
     std::function<void()> onRigEdited;
+
+    /// Called after the user has selected a scene.
+    std::function<void()> onSceneSelected;
 
 private:
     void timerCallback() override;
@@ -66,6 +73,8 @@ private:
     void showSelectedUnit();
     void updateSelectedUnit();
     void recordEdit();
+    void selectScene(int scene);
+    void updateScenes();
     void goTo(const std::optional<model::RigSnapshot>& snapshot);
     void updateHistoryButtons();
 
@@ -79,6 +88,7 @@ private:
     LevelControl input;
     LevelControl output;
     TunerView tuner;
+    SceneBar scenes;
     ChainStrip chain;
     UnitEditor unitEditor;
     BrowserView browser;

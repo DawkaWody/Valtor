@@ -30,16 +30,16 @@ TEST_CASE("ValtorEditor opens, resizes and draws", "[app][editor]") {
     const std::unique_ptr<juce::AudioProcessorEditor> editor{processor.createEditorAndMakeActive()};
     REQUIRE(editor != nullptr);
 
-    editor->setSize(920, 620);
+    editor->setSize(920, 660);
     const auto image = editor->createComponentSnapshot(editor->getLocalBounds());
 
     CHECK(image.getWidth() == 920);
-    CHECK(image.getHeight() == 620);
+    CHECK(image.getHeight() == 660);
     saveForReview(image, "editor");
 
-    editor->setSize(640, 540); // The smallest size.
+    editor->setSize(640, 580); // The smallest size.
     saveForReview(editor->createComponentSnapshot(editor->getLocalBounds()), "editor-smallest");
-    editor->setSize(920, 620);
+    editor->setSize(920, 660);
 
     for (auto* child : editor->getChildren()) {
         if (auto* view = dynamic_cast<valtor::ui::MainView*>(child)) {
@@ -54,6 +54,35 @@ TEST_CASE("ValtorEditor opens, resizes and draws", "[app][editor]") {
     }
 
     processor.editorBeingDeleted(editor.get()); // Every owner of an editor must do this.
+}
+
+TEST_CASE("ValtorEditor shows named scenes at the default and minimum size", "[app][editor]") {
+    ValtorProcessor processor;
+    auto& rig = processor.rigController();
+    for (const auto& [scene, name] :
+         {std::tuple{0, "Verse"}, std::tuple{1, "Chorus"}, std::tuple{3, "Long solo name"}}) {
+        rig.selectScene(scene);
+        rig.renameScene(scene, name);
+    }
+    const std::unique_ptr<juce::AudioProcessorEditor> editor{processor.createEditorAndMakeActive()};
+
+    for (const auto& [width, height, name] :
+         {std::tuple{920, 660, "scenes"}, std::tuple{640, 580, "scenes-minimum"}}) {
+        editor->setSize(width, height);
+        for (auto* child : editor->getChildren()) {
+            if (auto* view = dynamic_cast<valtor::ui::MainView*>(child)) {
+                view->sceneBar().setCopying(width == 920);
+                if (width == 640) {
+                    view->sceneBar().startRenaming();
+                }
+            }
+        }
+        const auto image = editor->createComponentSnapshot(editor->getLocalBounds());
+        CHECK(image.getWidth() == width);
+        saveForReview(image, name);
+    }
+
+    processor.editorBeingDeleted(editor.get());
 }
 
 TEST_CASE("ValtorEditor shows a split at the default and minimum size", "[app][editor]") {
@@ -73,7 +102,7 @@ TEST_CASE("ValtorEditor shows a split at the default and minimum size", "[app][e
     const std::unique_ptr<juce::AudioProcessorEditor> editor{processor.createEditorAndMakeActive()};
 
     for (const auto& [width, height, name] :
-         {std::tuple{920, 620, "split"}, std::tuple{640, 540, "split-minimum"}}) {
+         {std::tuple{920, 660, "split"}, std::tuple{640, 580, "split-minimum"}}) {
         editor->setSize(width, height);
         for (auto* child : editor->getChildren()) {
             if (auto* view = dynamic_cast<valtor::ui::MainView*>(child)) {

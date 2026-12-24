@@ -9,6 +9,7 @@ valtor_add_library(valtor_ui
     components/LevelControl.cpp
     components/LevelMeter.cpp
     components/TunerView.cpp
+    scenes/SceneBar.cpp
     theme/ValtorLookAndFeel.cpp
     units/CategoryStyle.cpp
     units/FileTexts.cpp

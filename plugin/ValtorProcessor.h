@@ -27,6 +27,9 @@ public:
     /// Tells the DAW about a change to the rig.
     void notifyRigEdited();
 
+    /// Tells the DAW that the user has selected a scene.
+    void notifySceneSelected();
+
     [[nodiscard]] engine::PeakMeter& inputMeter() { return signalPath.inputMeter(); }
 
     [[nodiscard]] engine::PeakMeter& outputMeter() { return signalPath.outputMeter(); }
@@ -73,10 +76,14 @@ private:
     [[nodiscard]] model::RigState currentState() const;
     void restore(const model::RigState& state);
     [[nodiscard]] HostAutomation::Slots automationSlots() const;
+    /// The scene that the DAW has asked for, from 0. It may be empty.
+    [[nodiscard]] int requestedScene() const noexcept;
+    [[nodiscard]] juce::RangedAudioParameter& sceneParameter() const;
 
     juce::AudioProcessorValueTreeState parameters;
     const std::atomic<float>& inputLevelDb;
     const std::atomic<float>& outputLevelDb;
+    const std::atomic<float>& sceneNumber;
     engine::SignalPath signalPath;
     model::RigController rig{signalPath.rig()};
     model::RigHistory history;

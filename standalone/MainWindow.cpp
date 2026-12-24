@@ -7,7 +7,7 @@ namespace valtor::standalone {
 namespace {
 
 constexpr int minimumWidth = 640;
-constexpr int minimumHeight = 540;
+constexpr int minimumHeight = 580;
 constexpr int maximumWidth = 3840;
 constexpr int maximumHeight = 2160;
 
@@ -25,6 +25,10 @@ MainWindow::MainWindow(const juce::String& title, std::unique_ptr<juce::Componen
 
 void MainWindow::closeButtonPressed() {
     juce::JUCEApplication::getInstance()->systemRequestedQuit();
+}
+
+bool MainWindow::keyPressed(const juce::KeyPress& key) {
+    return getContentComponent()->keyPressed(key) || DocumentWindow::keyPressed(key);
 }
 
 } // namespace valtor::standalone
