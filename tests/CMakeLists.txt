@@ -32,6 +32,7 @@ add_executable(valtor_unit_tests
     unit/engine/UnitContractTests.cpp
     unit/engine/UnitSlotTests.cpp
     unit/engine/WavReaderTests.cpp
+    unit/model/BrowserItemTests.cpp
     unit/model/DefaultRigTests.cpp
     unit/model/FavouritesTests.cpp
     unit/model/PresetLibraryTests.cpp
@@ -54,6 +55,7 @@ endif()
 # Tests of the plugin processor and interface, which need JUCE.
 juce_add_console_app(valtor_app_tests)
 valtor_add_strict_sources(valtor_app_tests
+    app/BrowserViewTests.cpp
     app/ChainStripTests.cpp
     ../standalone/SettingsFile.cpp
     ../standalone/audio/SafeDeviceManager.cpp

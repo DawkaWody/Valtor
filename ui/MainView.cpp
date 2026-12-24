@@ -23,7 +23,8 @@ MainView::MainView(
     juce::AudioProcessorValueTreeState& parameters,
     model::RigController& rigController,
     model::RigHistory& rigHistory,
-    const SoundSources& sources
+    const SoundSources& sources,
+    const std::filesystem::path& libraryFolder
 )
     : rig(rigController)
     , history(rigHistory)
@@ -32,8 +33,30 @@ MainView::MainView(
     , output(TRANS("Output"), parameters, model::parameter_ids::outputLevel, sources.outputPeak)
     , tuner(sources.tuner)
     , chain(rigController)
-    , unitEditor(rigController) {
-    chain.onSelectionChanged = [this] { showSelectedUnit(); };
+    , unitEditor(rigController)
+    , browser(rigController, libraryFolder) {
+    chain.onSelectionChanged = [this] {
+        showSelectedUnit();
+        // A loaded preset also changes the selection, but the user may want to
+        // try the next one.
+        if (!isRefreshing) {
+            setBrowserOpen(false);
+        }
+    };
+    chain.onAddRequested = [this] {
+        browser.showPage(BrowserView::Page::units);
+        setBrowserOpen(true);
+    };
+    browser.onUnitChosen = [this](std::string_view unitId) {
+        chain.addUnit(unitId);
+        setBrowserOpen(false);
+    };
+    browser.onPresetLoaded = [this] { recordEdit(); };
+    browseButton.setButtonText(TRANS("Browse"));
+    browseButton.onClick = [this] {
+        browser.showPage(browser.page());
+        setBrowserOpen(!browser.isVisible());
+    };
     chain.onEdited = [this] { recordEdit(); };
     unitEditor.onEdited = [this] { recordEdit(); };
     undoButton.setButtonText(TRANS("Undo"));
@@ -43,6 +66,8 @@ MainView::MainView(
     setWantsKeyboardFocus(true);
     addAndMakeVisible(undoButton);
     addAndMakeVisible(redoButton);
+    addAndMakeVisible(browseButton);
+    addChildComponent(browser);
     addAndMakeVisible(input);
     addAndMakeVisible(output);
     addAndMakeVisible(tuner);
@@ -65,6 +90,7 @@ void MainView::showSelectedUnit() {
 
 void MainView::showRig() {
     shownRevision = rig.structureRevision();
+    const juce::ScopedValueSetter<bool> refreshing{isRefreshing, true};
     chain.refresh();
 }
 
@@ -82,6 +108,12 @@ void MainView::goTo(const std::optional<model::RigSnapshot>& snapshot) {
             onRigEdited();
         }
     }
+}
+
+void MainView::setBrowserOpen(bool shouldBeOpen) {
+    browser.setVisible(shouldBeOpen);
+    unitEditor.setVisible(!shouldBeOpen);
+    browseButton.setToggleState(shouldBeOpen, juce::dontSendNotification);
 }
 
 void MainView::updateHistoryButtons() {
@@ -125,6 +157,7 @@ void MainView::resized() {
     undoButton.setBounds(toolbar.removeFromLeft(toolbarButtonWidth));
     toolbar.removeFromLeft(toolbarGap);
     redoButton.setBounds(toolbar.removeFromLeft(toolbarButtonWidth));
+    browseButton.setBounds(toolbar.removeFromRight(toolbarButtonWidth));
     area.removeFromTop(margin);
     auto levels = area.removeFromTop(levelsHeight);
     input.setBounds(levels.removeFromLeft(levelsWidth));
@@ -136,6 +169,7 @@ void MainView::resized() {
     chain.setBounds(area.removeFromTop(chainHeight));
     area.removeFromTop(margin);
     unitEditor.setBounds(area);
+    browser.setBounds(area);
 }
 
 } // namespace valtor::ui

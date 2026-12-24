@@ -1,5 +1,6 @@
 # The processor and editor, shared by the plugin, the standalone app and tests.
 valtor_add_library(valtor_plugin_core
+    UserDataFolder.cpp
     ValtorEditor.cpp
     ValtorProcessor.cpp)
 target_link_libraries(valtor_plugin_core PUBLIC valtor_engine valtor_model valtor_ui)

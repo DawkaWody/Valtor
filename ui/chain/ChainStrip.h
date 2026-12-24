@@ -26,6 +26,9 @@ public:
     /// Updates levels and bypass lights. Call it regularly.
     void updateTiles();
 
+    /// Puts a new unit after the selected one and selects it.
+    void addUnit(std::string_view unitId);
+
     [[nodiscard]] std::optional<model::InstanceId> selectedUnit() const { return selected; }
 
     void paint(juce::Graphics& graphics) override;
@@ -34,6 +37,8 @@ public:
 
     std::function<void()> onSelectionChanged;
     std::function<void()> onEdited;
+    /// Called when the user presses the button for adding a unit.
+    std::function<void()> onAddRequested;
 
 private:
     /// Holds the tiles and draws the marker that shows where a unit will land.
@@ -51,8 +56,6 @@ private:
     void selectIndex(int index);
     void toggleBypass(model::InstanceId id);
     void removeSelected();
-    void showAddMenu();
-    void addUnit(std::string_view unitId);
     void drop(model::InstanceId id, int x);
     void notifyEdited() const;
     [[nodiscard]] int indexOf(std::optional<model::InstanceId> id) const;

@@ -3,6 +3,7 @@
 #include "engine/analysis/PeakMeter.h"
 #include "model/history/RigHistory.h"
 #include "model/rig/RigController.h"
+#include "ui/browser/BrowserView.h"
 #include "ui/chain/ChainStrip.h"
 #include "ui/components/LevelControl.h"
 #include "ui/components/TunerView.h"
@@ -10,6 +11,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <filesystem>
 #include <functional>
 #include <optional>
 
@@ -23,14 +25,15 @@ struct SoundSources {
 };
 
 /// The main screen: levels and tuner at the top, the chain below, and the selected unit
-/// large at the bottom.
+/// or the browser large at the bottom.
 class MainView final : public juce::Component, private juce::Timer {
 public:
     MainView(
         juce::AudioProcessorValueTreeState& parameters,
         model::RigController& rigController,
         model::RigHistory& rigHistory,
-        const SoundSources& sources
+        const SoundSources& sources,
+        const std::filesystem::path& libraryFolder
     );
 
     void paint(juce::Graphics& graphics) override;
@@ -38,6 +41,11 @@ public:
 
     /// Ctrl+Z goes back. Ctrl+Shift+Z or Ctrl+Y goes forward.
     bool keyPressed(const juce::KeyPress& key) override;
+
+    /// Shows the browser in place of the selected unit.
+    void setBrowserOpen(bool shouldBeOpen);
+
+    [[nodiscard]] BrowserView& browserView() { return browser; }
 
     /// Called after each finished change to the rig.
     std::function<void()> onRigEdited;
@@ -53,13 +61,16 @@ private:
     model::RigController& rig;
     model::RigHistory& history;
     int shownRevision;
+    bool isRefreshing = false;
     juce::TextButton undoButton;
     juce::TextButton redoButton;
+    juce::TextButton browseButton;
     LevelControl input;
     LevelControl output;
     TunerView tuner;
     ChainStrip chain;
     UnitEditor unitEditor;
+    BrowserView browser;
     juce::TooltipWindow tooltips{this};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainView)

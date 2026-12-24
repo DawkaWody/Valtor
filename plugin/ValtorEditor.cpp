@@ -1,5 +1,7 @@
 #include "plugin/ValtorEditor.h"
 
+#include "plugin/UserDataFolder.h"
+
 namespace valtor::plugin {
 
 namespace {
@@ -22,10 +24,11 @@ ValtorEditor::ValtorEditor(ValtorProcessor& valtorProcessor)
           {
               .inputPeak = valtorProcessor.inputMeter(),
               .outputPeak = valtorProcessor.outputMeter(),
-              .tuner = {.samples = valtorProcessor.inputTap(), .sampleRate = [&valtorProcessor] {
-                            return valtorProcessor.getSampleRate();
-                        }},
-          }
+              .tuner =
+                  {.samples = valtorProcessor.inputTap(),
+                   .sampleRate = [&valtorProcessor] { return valtorProcessor.getSampleRate(); }},
+          },
+          userDataFolder()
       ) {
     setLookAndFeel(&lookAndFeel);
     view.onRigEdited = [&valtorProcessor] { valtorProcessor.notifyRigEdited(); };

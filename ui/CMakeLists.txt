@@ -1,6 +1,8 @@
 # Interface shared by the plugin and the standalone app.
 valtor_add_library(valtor_ui
     MainView.cpp
+    browser/BrowserView.cpp
+    browser/SavePresetPanel.cpp
     chain/ChainStrip.cpp
     chain/UnitTile.cpp
     components/LevelControl.cpp

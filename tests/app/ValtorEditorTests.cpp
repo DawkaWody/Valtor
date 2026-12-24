@@ -1,4 +1,5 @@
 #include "plugin/ValtorProcessor.h"
+#include "ui/MainView.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -32,6 +33,18 @@ TEST_CASE("ValtorEditor opens, resizes and draws", "[app][editor]") {
     CHECK(image.getWidth() == 920);
     CHECK(image.getHeight() == 620);
     saveForReview(image, "editor");
+
+    for (auto* child : editor->getChildren()) {
+        if (auto* view = dynamic_cast<valtor::ui::MainView*>(child)) {
+            using Page = valtor::ui::BrowserView::Page;
+            view->setBrowserOpen(true);
+            for (const auto page : {Page::units, Page::presets}) {
+                view->browserView().showPage(page);
+                const auto name = page == Page::units ? "browser-units" : "browser-presets";
+                saveForReview(editor->createComponentSnapshot(editor->getLocalBounds()), name);
+            }
+        }
+    }
 
     processor.editorBeingDeleted(editor.get()); // Every owner of an editor must do this.
 }

@@ -1,6 +1,7 @@
 # Rig data and file formats. It must not depend on JUCE.
 valtor_add_library(valtor_model
     history/RigHistory.cpp
+    library/BrowserItem.cpp
     library/BuiltInPresets.cpp
     library/Favourites.cpp
     library/Preset.cpp
