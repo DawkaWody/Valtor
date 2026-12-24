@@ -13,6 +13,7 @@ valtor_add_library(valtor_engine
     core/RigPlayer.cpp
     core/SignalPath.cpp
     core/UnitSlot.cpp
+    dsp/AlignmentDelay.cpp
     dsp/AllpassDiffuser.cpp
     dsp/Biquad.cpp
     dsp/Convolver.cpp

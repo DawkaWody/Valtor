@@ -1,7 +1,9 @@
 #pragma once
 
 #include "engine/analysis/PeakMeter.h"
+#include "engine/core/AudioStorage.h"
 #include "engine/core/Unit.h"
+#include "engine/dsp/AlignmentDelay.h"
 #include "engine/dsp/SmoothedValue.h"
 
 #include <atomic>
@@ -14,7 +16,8 @@ namespace valtor::engine {
 inline constexpr int numAutomationSlots = 128;
 inline constexpr int noAutomationSlot = -1;
 
-/// A unit placed in a rig, with its settings and click-free bypass.
+/// A unit placed in a rig, with its settings and click-free bypass. The bypassed
+/// sound is as late as the unit, so that parallel paths stay aligned.
 ///
 /// Settings may be changed from any thread while audio is running.
 class UnitSlot {
@@ -55,6 +58,7 @@ public:
 
 private:
     void applyChangedParameters() noexcept;
+    void storeDryAudio(AudioBlock block) noexcept;
     void processWithFade(AudioBlock block) noexcept;
 
     std::unique_ptr<Unit> unit;
@@ -65,7 +69,8 @@ private:
 
     // Used only by the audio thread, or while audio is stopped.
     std::vector<float> appliedParameters;
-    std::vector<std::vector<float>> dryAudio;
+    AudioStorage dryAudio;
+    AlignmentDelay dryDelay;
     SmoothedValue effectAmount{1.0F};
 };
 
