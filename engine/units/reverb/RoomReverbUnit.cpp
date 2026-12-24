@@ -57,6 +57,7 @@ constexpr UnitDescription roomDescription{
     .tags = tags,
     .parameters = parameters,
     .makesStereo = true,
+    .longestEchoGapSeconds = 0.5F,
 };
 
 /// Keeps the reverb of low notes from turning muddy.

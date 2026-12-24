@@ -101,6 +101,14 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 | 56 | Captures play with NeuralAmpModelerCore and Eigen, compiled for every 64-bit x86 processor | Compile for processors with AVX2 | The user approved the libraries. AVX2 would take about a third off the load, but the plugin would crash on processors without it |
 | 57 | Only WaveNet and LSTM captures play, without extra filters between their layers | Accept everything the library loads | ConvNet allocates memory while playing. Of captures with several sizes, the largest is used. All common captures are covered |
 | 58 | Captures with a stated loudness are matched to -24 dB | -18 dB, as in the NAM plugin | Closer to the level of Valtor's own amps. Captures that state none play as they are |
+| 59 | A rig has 8 scenes, and an empty one starts as a copy of the scene that plays | Free number, 8 equal scenes from the start | Fixed for the DAW. Pressing an unused number never changes the sound, so it's safe while playing |
+| 60 | Edits belong to the scene that plays and are kept at once | Discard or store them by hand | Nothing to remember or lose. Undo takes back mistakes |
+| 61 | Units, their order and files belong to all scenes. A new unit is on in all of them | On only in the scene that plays | One rule, and replacing an amp leaves no scene without one |
+| 62 | A knob or switch assigned to the DAW has the same value in all scenes | Scenes and DAW both move it | Two masters would fight, and an export could differ from playing |
+| 63 | The DAW can't select an empty scene. The one before plays on | Fill it | The audio thread never changes the rig |
+| 64 | Switching a scene is no undo step, but undo returns to the scene of the edit | Undo switches too, or undo without showing where | The user sees what undo changed |
+| 65 | Presets and projects contain all scenes and open in the scene they were saved in | Always open the first | The sound is the one that was saved |
+| 66 | Delay and reverb ring out whenever they are switched off, with the settings they were played with | Cut off, or a switch for it | Expected when changing scenes. One behaviour is easier to learn |
 
 ## Risks
 

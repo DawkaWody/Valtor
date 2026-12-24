@@ -60,6 +60,7 @@ constexpr UnitDescription delayDescription{
     .circuitHint = "A studio-style digital echo with a treble filter in the repeats.",
     .tags = tags,
     .parameters = parameters,
+    .longestEchoGapSeconds = 1.6F, // A little more than the longest time.
 };
 
 } // namespace

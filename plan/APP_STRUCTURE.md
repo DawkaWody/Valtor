@@ -124,14 +124,16 @@ Input > calibration > tuner tap > rig graph > master > output
 
 An edit follows this path: the interface changes the rig, the loader prepares a new graph, and the audio thread switches to it with a short crossfade. Simple knob moves go straight to the audio thread through a lock-free queue.
 
-Scenes keep the units they need loaded, so switching has no gap. This costs memory and some processor time.
+All scenes of a rig share its units, and every unit holds its knobs and switch for each scene. Switching only changes one number that the units read, so it needs no new graph and has no gap. An amp used in one scene only still has to be loaded, but costs no processor time while it is off.
 
 ## 7. Plugin automation
 
 DAWs work best with a fixed parameter list, but a Valtor rig can change at any time. The plugin therefore exposes:
 
 - 128 automation slots that can be assigned to any knob or switch. An assigned slot takes the name of its knob
-- Fixed parameters for bypass, input and output level, and later scene
+- Fixed parameters for input and output level and for the scene, and later bypass
+
+Knobs in automation slots are the same in all scenes, so selecting a scene never moves another parameter.
 
 Assignments are saved with the rig.
 

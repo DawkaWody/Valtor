@@ -25,8 +25,10 @@ void RigPlayer::prepare(double sampleRate) {
     fade.prepare(sampleRate);
 }
 
-void RigPlayer::setChain(SlotRouting slots, const ProcessSpec& spec) {
-    auto next = std::make_unique<RigChain>(std::move(slots), spec);
+void RigPlayer::setChain(
+    SlotRouting slots, const ProcessSpec& spec, std::shared_ptr<SceneSelection> sceneSelection
+) {
+    auto next = std::make_unique<RigChain>(std::move(slots), spec, std::move(sceneSelection));
     latency.store(next->latencySamples(), std::memory_order_relaxed);
     // A chain that was still waiting was never played, so it is ours to delete.
     delete pending.exchange(next.release(), std::memory_order_acq_rel);
@@ -44,6 +46,13 @@ void RigPlayer::setAutomation(int automationSlot, float position) noexcept {
     }
     last = position;
     active->applyAutomation(automationSlot, position);
+}
+
+void RigPlayer::setScene(int scene) noexcept {
+    if (scene != lastScene) {
+        lastScene = scene;
+        active->selectScene(scene);
+    }
 }
 
 void RigPlayer::process(AudioBlock block) noexcept {

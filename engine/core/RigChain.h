@@ -21,13 +21,21 @@ public:
     RigChain() = default;
 
     /// All slots must be prepared with the same specification.
-    RigChain(SlotRouting preparedSlots, const ProcessSpec& spec);
+    /// Without a scene selection there is only one scene.
+    RigChain(
+        SlotRouting preparedSlots,
+        const ProcessSpec& spec,
+        std::shared_ptr<SceneSelection> sceneSelection = nullptr
+    );
 
     /// Audio thread. Reads mono sound from the first channel and fills them all.
     void process(AudioBlock block) noexcept;
 
     /// Audio thread.
     void applyAutomation(int automationSlot, float position) noexcept;
+
+    /// Audio thread. Does nothing if the scene is empty.
+    void selectScene(int scene) noexcept;
 
     /// The delay from input to output, along the slowest paths.
     [[nodiscard]] int latencySamples() const noexcept { return latency; }
@@ -47,6 +55,7 @@ private:
     ) noexcept;
 
     SlotRouting slots;
+    std::shared_ptr<SceneSelection> selection;
     std::vector<SplitMemory> splitMemory; // One for each split.
     int latency = 0;
 };

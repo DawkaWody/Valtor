@@ -18,18 +18,25 @@ namespace {
 /// The mix of a path is always on, whatever a damaged file says.
 UnitState withoutSwitch(UnitState mix) {
     mix.isBypassed = false;
+    for (auto& [scene, settings] : mix.laterScenes) {
+        settings.isBypassed = false;
+    }
     mix.automation.erase(UnitState::switchId);
     return mix;
 }
 
 /// Returns nothing for an unknown unit.
-std::shared_ptr<engine::UnitSlot>
-makeSlot(std::string_view unitId, const std::filesystem::path& file, bool& wasFileLoaded) {
+std::shared_ptr<engine::UnitSlot> makeSlot(
+    std::string_view unitId,
+    const std::filesystem::path& file,
+    std::shared_ptr<const engine::SceneSelection> selection,
+    bool& wasFileLoaded
+) {
     auto unit = engine::createUnit(unitId);
     if (unit == nullptr) {
         return nullptr;
     }
-    auto slot = std::make_shared<engine::UnitSlot>(std::move(unit));
+    auto slot = std::make_shared<engine::UnitSlot>(std::move(unit), std::move(selection));
     wasFileLoaded = !file.empty() && slot->loadFile(file);
     return slot;
 }
@@ -151,6 +158,81 @@ void RigController::setBypassed(InstanceId id, bool shouldBeBypassed) {
     }
 }
 
+SceneList RigController::scenes() const {
+    const std::scoped_lock lock{mutex};
+    return currentScenes();
+}
+
+SceneList RigController::currentScenes() const {
+    SceneList scenes;
+    for (int scene = 0; scene < engine::numScenes; ++scene) {
+        if (selection->isUsed(scene)) {
+            const auto position = static_cast<std::size_t>(scene);
+            scenes.names[position] = sceneNames[position];
+        }
+    }
+    const int selected = selection->selected();
+    // The DAW may have selected a scene in the moment when undo emptied it.
+    scenes.selected = scenes.isUsed(selected) ? selected : 0;
+    return scenes;
+}
+
+bool RigController::selectScene(int scene) {
+    const std::scoped_lock lock{mutex};
+    if (scene < 0 || scene >= engine::numScenes) {
+        return false;
+    }
+    const bool wasEmpty = !selection->isUsed(scene);
+    if (wasEmpty) {
+        copyPlayingSceneTo(scene);
+    }
+    selection->select(scene);
+    return wasEmpty;
+}
+
+void RigController::copySceneTo(int destination) {
+    const std::scoped_lock lock{mutex};
+    if (destination >= 0 && destination < engine::numScenes) {
+        copyPlayingSceneTo(destination);
+    }
+}
+
+void RigController::copyPlayingSceneTo(int destination) {
+    const int source = selection->selected(); // Read once, because the DAW may switch.
+    forEachUnit(entries, [source, destination](const Entry& entry) {
+        entry.slot->copyScene(source, destination);
+    });
+    if (!selection->isUsed(destination)) {
+        sceneNames[static_cast<std::size_t>(destination)].clear();
+        selection->setUsed(destination, true);
+    }
+}
+
+void RigController::renameScene(int scene, std::string_view name) {
+    const std::scoped_lock lock{mutex};
+    if (selection->isUsed(scene)) {
+        sceneNames[static_cast<std::size_t>(scene)] = cleanSceneName(name);
+    }
+}
+
+void RigController::applyScenes(const SceneList& scenes) {
+    for (int scene = 0; scene < engine::numScenes; ++scene) {
+        const auto position = static_cast<std::size_t>(scene);
+        sceneNames[position] = cleanSceneName(scenes.names[position].value_or(""));
+        if (scenes.isUsed(scene)) {
+            selection->setUsed(scene, true);
+        }
+    }
+    if (!selection->select(scenes.selected)) {
+        selection->select(0);
+    }
+    for (int scene = 1; scene < engine::numScenes; ++scene) {
+        if (!scenes.isUsed(scene)) {
+            selection->setUsed(scene, false);
+        }
+    }
+}
+
 bool RigController::isControl(const Entry* entry, int index) {
     if (entry == nullptr || index < 0) {
         return false;
@@ -200,7 +282,7 @@ bool RigController::loadFile(InstanceId id, const std::filesystem::path& file) {
         return false;
     }
     bool wasFileLoaded = false;
-    auto slot = makeSlot(entry->slot->description().id, file, wasFileLoaded);
+    auto slot = makeSlot(entry->slot->description().id, file, selection, wasFileLoaded);
     lastLoadProblem = wasFileLoaded ? engine::FileProblem::none : slot->fileProblem();
     if (!wasFileLoaded) {
         return false;
@@ -223,7 +305,7 @@ void RigController::clearFile(InstanceId id) {
     }
     entry->file.clear();
     auto unit = engine::createUnit(entry->slot->description().id);
-    replaceSlot(*entry, std::make_shared<engine::UnitSlot>(std::move(unit)));
+    replaceSlot(*entry, std::make_shared<engine::UnitSlot>(std::move(unit), selection));
 }
 
 UnitInfo RigController::infoFor(const Entry& entry) {
@@ -270,29 +352,38 @@ float RigController::takePeak(InstanceId id) {
 
 RigUnits RigController::state() const {
     const auto stateOf = [](const SnapshotUnit& unit) { return unit.state; };
-    return engine::convertRouting<UnitState>(
-        snapshot(), stateOf, [&stateOf](const SnapshotUnit& mix, int /*path*/) {
-            return stateOf(mix);
-        }
+    const auto current = snapshot();
+    RigUnits units;
+    static_cast<engine::Routing<UnitState>&>(units) = engine::convertRouting<UnitState>(
+        current, stateOf, [&stateOf](const SnapshotUnit& mix, int /*path*/) { return stateOf(mix); }
     );
+    units.scenes = current.scenes;
+    return units;
 }
 
 RigSnapshot RigController::snapshot() const {
     const std::scoped_lock lock{mutex};
-    const auto snapshotOf = [](const Entry& entry) {
-        SnapshotUnit unit{.instanceId = entry.instanceId, .state = settingsOf(*entry.slot)};
+    RigSnapshot snapshot;
+    snapshot.scenes = currentScenes();
+    const auto snapshotOf = [&snapshot](const Entry& entry) {
+        SnapshotUnit unit{
+            .instanceId = entry.instanceId, .state = settingsOf(*entry.slot, snapshot.scenes)
+        };
         unit.state.file = entry.file;
         return unit;
     };
-    return engine::convertRouting<SnapshotUnit>(
+    static_cast<engine::Routing<SnapshotUnit>&>(snapshot) = engine::convertRouting<SnapshotUnit>(
         entries, snapshotOf, [&snapshotOf](const Entry& mix, int /*path*/) {
             return snapshotOf(mix);
         }
     );
+    return snapshot;
 }
 
 void RigController::restore(const RigUnits& states) {
     const std::scoped_lock lock{mutex};
+    selection = std::make_shared<engine::SceneSelection>();
+    applyScenes(states.scenes);
     std::set<int> usedAutomationSlots;
     entries = engine::convertRouting<Entry>(
         states,
@@ -348,6 +439,7 @@ void RigController::restoreSnapshot(const RigSnapshot& snapshot) {
         }
     );
 
+    applyScenes(snapshot.scenes); // Only now does every unit have its settings for them.
     const auto slotsBefore = slots();
     entries = std::move(restored);
     if (slots() == slotsBefore) {
@@ -373,7 +465,7 @@ std::optional<Place> RigController::placeOf(InstanceId id) const {
 
 std::optional<RigController::Entry> RigController::makeEntry(const UnitState& state) {
     bool wasFileLoaded = false;
-    auto slot = makeSlot(state.unitId, pathFromUtf8(state.file), wasFileLoaded);
+    auto slot = makeSlot(state.unitId, pathFromUtf8(state.file), selection, wasFileLoaded);
     if (slot == nullptr) {
         return std::nullopt;
     }
@@ -388,7 +480,9 @@ std::optional<RigController::Entry> RigController::makeEntry(const UnitState& st
 
 RigController::Entry RigController::makePathMix(const UnitState& state, int path) {
     Entry entry{
-        .slot = std::make_shared<engine::UnitSlot>(std::make_unique<engine::PathMixUnit>(path)),
+        .slot = std::make_shared<engine::UnitSlot>(
+            std::make_unique<engine::PathMixUnit>(path), selection
+        ),
         .file = {},
         .isPathMix = true,
     };
@@ -424,7 +518,7 @@ engine::SlotRouting RigController::slots() const {
 
 void RigController::publish() {
     if (currentSpec) { // Before that, nothing could play the units.
-        player.setChain(slots(), *currentSpec);
+        player.setChain(slots(), *currentSpec, selection);
     }
     ++revision;
 }

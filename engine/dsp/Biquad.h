@@ -27,7 +27,8 @@ struct BiquadCoefficients {
     [[nodiscard]] double magnitudeAt(double sampleRate, double frequency) const noexcept;
 };
 
-/// A second-order filter for one channel.
+/// A second-order filter for one channel. It remembers past sound and nothing that
+/// depends on the coefficients (direct form 1), so they can change without a click.
 class Biquad {
 public:
     void setCoefficients(const BiquadCoefficients& newCoefficients) noexcept {
@@ -35,27 +36,36 @@ public:
     }
 
     void reset() noexcept {
-        state1 = 0.0;
-        state2 = 0.0;
+        input1 = 0.0;
+        input2 = 0.0;
+        output1 = 0.0;
+        output2 = 0.0;
     }
 
     /// Call this about once per block, so that a fading sound ends in true silence.
     void removeDenormals() noexcept {
-        state1 = withoutDenormals(state1);
-        state2 = withoutDenormals(state2);
+        output1 = withoutDenormals(output1);
+        output2 = withoutDenormals(output2);
     }
 
     [[nodiscard]] double process(double input) noexcept {
-        const double output = coefficients.b0 * input + state1;
-        state1 = coefficients.b1 * input - coefficients.a1 * output + state2;
-        state2 = coefficients.b2 * input - coefficients.a2 * output;
+        const double output = coefficients.b0 * input + coefficients.b1 * input1 +
+                              coefficients.b2 * input2 - coefficients.a1 * output1 -
+                              coefficients.a2 * output2;
+        input2 = input1;
+        input1 = input;
+        output2 = output1;
+        output1 = output;
         return output;
     }
 
 private:
     BiquadCoefficients coefficients;
-    double state1 = 0.0;
-    double state2 = 0.0;
+    // The last two samples that went in and came out.
+    double input1 = 0.0;
+    double input2 = 0.0;
+    double output1 = 0.0;
+    double output2 = 0.0;
 };
 
 } // namespace valtor::engine

@@ -11,7 +11,8 @@ namespace {
 
 using Json = nlohmann::json;
 
-// Version 2 added the list of units, version 3 parallel paths.
+// Version 2 added the list of units, version 3 parallel paths and
+// scenes.
 constexpr int currentFormatVersion = 3;
 constexpr auto formatVersionKey = "formatVersion";
 constexpr auto inputLevelKey = "inputLevelDb";

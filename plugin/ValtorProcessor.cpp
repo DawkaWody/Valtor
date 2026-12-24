@@ -34,6 +34,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeParameterLayout() {
     for (int slot = 0; slot < engine::numAutomationSlots; ++slot) {
         layout.add(std::make_unique<AutomationParameter>(slot));
     }
+    // Last, so that the parameters of earlier versions keep their positions.
+    layout.add(
+        std::make_unique<juce::AudioParameterInt>(
+            juce::ParameterID{ids::scene, parameterVersion}, "Scene", 1, engine::numScenes, 1
+        )
+    );
     return layout;
 }
 
@@ -56,6 +62,7 @@ ValtorProcessor::ValtorProcessor()
     , parameters(*this, nullptr, "parameters", makeParameterLayout())
     , inputLevelDb(*parameters.getRawParameterValue(ids::inputLevel))
     , outputLevelDb(*parameters.getRawParameterValue(ids::outputLevel))
+    , sceneNumber(*parameters.getRawParameterValue(ids::scene))
     , automation(automationSlots(), rig) {
     rig.restore(model::defaultRig().units);
     history.reset(rig.snapshot());
@@ -75,7 +82,31 @@ ui::AutomationHost* ValtorProcessor::automationHost() {
     return wrapperType == wrapperType_Undefined ? nullptr : &automation;
 }
 
+int ValtorProcessor::requestedScene() const noexcept {
+    return juce::roundToInt(sceneNumber.load(std::memory_order_relaxed)) - 1;
+}
+
+juce::RangedAudioParameter& ValtorProcessor::sceneParameter() const {
+    auto* parameter = parameters.getParameter(ids::scene);
+    jassert(parameter != nullptr);
+    return *parameter;
+}
+
+void ValtorProcessor::notifySceneSelected() {
+    // Between begin and end, a DAW records the change instead of undoing it.
+    auto& parameter = sceneParameter();
+    parameter.beginChangeGesture();
+    setParameterValue(parameters, ids::scene, static_cast<float>(rig.scenes().selected + 1));
+    parameter.endChangeGesture();
+}
+
 void ValtorProcessor::notifyRigEdited() {
+    // Undo and presets may switch the scene. If the DAW asks for an empty scene,
+    // another one plays, which must not overwrite what the DAW asks for.
+    const auto scenes = rig.scenes();
+    if (scenes.selected != requestedScene() && scenes.isUsed(requestedScene())) {
+        setParameterValue(parameters, ids::scene, static_cast<float>(scenes.selected + 1));
+    }
     setLatencySamples(signalPath.latencySamples());
     const bool haveNamesChanged = automation.followRig();
     updateHostDisplay(
@@ -100,6 +131,7 @@ void ValtorProcessor::prepareToPlay(double sampleRate, int maximumBlockSize) {
 void ValtorProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& /*midi*/) {
     const juce::ScopedNoDenormals noDenormals;
     applyParameters();
+    signalPath.rig().setScene(requestedScene());
     automation.applyTo(signalPath.rig());
     const engine::AudioBlock block{
         buffer.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples()
@@ -148,6 +180,7 @@ void ValtorProcessor::restore(const model::RigState& state) {
     setParameterValue(parameters, ids::inputLevel, state.inputLevelDb);
     setParameterValue(parameters, ids::outputLevel, state.outputLevelDb);
     rig.restore(state.units);
+    setParameterValue(parameters, ids::scene, static_cast<float>(rig.scenes().selected + 1));
     history.reset(rig.snapshot());
     setLatencySamples(signalPath.latencySamples());
     if (automation.followRig()) {

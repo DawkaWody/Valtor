@@ -51,6 +51,7 @@ add_executable(valtor_unit_tests
     unit/model/TextFileTests.cpp
     unit/model/RigHistoryTests.cpp
     unit/model/RigStateTests.cpp
+    unit/model/SceneTests.cpp
     unit/model/SplitTests.cpp
     unit/support/AllocationGuardTests.cpp)
 target_compile_options(valtor_unit_tests PRIVATE ${VALTOR_STRICT_OPTIONS})
@@ -80,6 +81,7 @@ valtor_add_strict_sources(valtor_app_tests
     app/Main.cpp
     app/MicrophonePanelTests.cpp
     app/SafeDeviceManagerTests.cpp
+    app/SceneTests.cpp
     app/SafePlaybackTests.cpp
     app/RigUndoTests.cpp
     app/SettingsFileTests.cpp

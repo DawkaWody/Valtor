@@ -2,10 +2,12 @@
 
 #include "engine/analysis/PeakMeter.h"
 #include "engine/core/AudioStorage.h"
+#include "engine/core/SceneSelection.h"
 #include "engine/core/Unit.h"
 #include "engine/dsp/AlignmentDelay.h"
 #include "engine/dsp/SmoothedValue.h"
 
+#include <array>
 #include <atomic>
 #include <memory>
 #include <vector>
@@ -16,13 +18,21 @@ namespace valtor::engine {
 inline constexpr int numAutomationSlots = 128;
 inline constexpr int noAutomationSlot = -1;
 
-/// A unit placed in a rig, with its settings and click-free bypass. The bypassed
-/// sound is as late as the unit, so that parallel paths stay aligned.
+/// A unit placed in a rig, with its settings in every scene and click-free bypass.
+/// The bypassed sound is as late as the unit, so that parallel paths stay aligned.
+/// Echoes and reverb ring out when they are switched off.
+///
+/// A knob or switch with an automation slot belongs to the DAW, so it is the same
+/// in all scenes. The functions without a scene are about the one that plays.
 ///
 /// Settings may be changed from any thread while audio is running.
 class UnitSlot {
 public:
-    explicit UnitSlot(std::unique_ptr<Unit> unitToOwn);
+    /// Units of a rig share their scene selection.
+    explicit UnitSlot(
+        std::unique_ptr<Unit> unitToOwn,
+        std::shared_ptr<const SceneSelection> sceneSelection = std::make_shared<SceneSelection>()
+    );
 
     [[nodiscard]] const UnitDescription& description() const noexcept;
 
@@ -32,10 +42,19 @@ public:
     void setBypassed(bool shouldBeBypassed) noexcept;
     [[nodiscard]] bool isBypassed() const noexcept;
 
-    /// The position after the last knob stands for the on/off switch.
-    [[nodiscard]] int switchIndex() const noexcept { return static_cast<int>(parameters.size()); }
+    /// These change one scene only, even if the DAW moves the knob or switch.
+    void setParameterIn(int scene, int index, float value) noexcept;
+    [[nodiscard]] float parameterIn(int scene, int index) const noexcept;
+    void setBypassedIn(int scene, bool shouldBeBypassed) noexcept;
+    [[nodiscard]] bool isBypassedIn(int scene) const noexcept;
 
-    /// Lets an automation slot move a knob or the switch.
+    void copyScene(int source, int destination) noexcept;
+
+    /// The position after the last knob stands for the on/off switch.
+    [[nodiscard]] int switchIndex() const noexcept { return static_cast<int>(numParameters); }
+
+    /// Lets an automation slot move a knob or the switch. All scenes then get
+    /// its present value.
     void setAutomationSlot(int index, int automationSlot) noexcept;
     [[nodiscard]] int automationSlot(int index) const noexcept;
 
@@ -59,13 +78,24 @@ public:
     void process(AudioBlock block) noexcept;
 
 private:
-    void applyChangedParameters() noexcept;
+    [[nodiscard]] std::atomic<float>& storedParameter(int scene, int index) noexcept;
+    [[nodiscard]] const std::atomic<float>& storedParameter(int scene, int index) const noexcept;
+    void setParameterInAllScenes(int index, float value) noexcept;
+    void setBypassedInAllScenes(bool shouldBeBypassed) noexcept;
+
+    void applyChangedParameters(int scene) noexcept;
     void storeDryAudio(AudioBlock block) noexcept;
-    void processWithFade(AudioBlock block) noexcept;
+    void processCuttingOff(AudioBlock block, int scene) noexcept;
+    void processWithFade(AudioBlock block, int scene) noexcept;
+    void processRingingOut(AudioBlock block, int scene) noexcept;
+    void divideInput(AudioBlock block) noexcept;
+    void stopWhenQuiet(AudioBlock echoes) noexcept;
 
     std::unique_ptr<Unit> unit;
-    std::vector<std::atomic<float>> parameters;
-    std::atomic<bool> bypassed{false};
+    std::shared_ptr<const SceneSelection> selection;
+    std::size_t numParameters;
+    std::vector<std::atomic<float>> parameters; // Those of the first scene, then the next.
+    std::array<std::atomic<bool>, numScenes> bypassed{};
     std::vector<std::atomic<int>> automationSlots;
     PeakMeter peakMeter;
 
@@ -74,6 +104,9 @@ private:
     AudioStorage dryAudio;
     AlignmentDelay dryDelay;
     SmoothedValue effectAmount{1.0F};
+    bool hasEchoesLeft = false;
+    int quietSamples = 0;
+    int longestEchoGap = 0; // In samples. Zero if the unit doesn't ring out.
 };
 
 } // namespace valtor::engine

@@ -49,8 +49,13 @@ void processPath(
 
 } // namespace
 
-RigChain::RigChain(SlotRouting preparedSlots, const ProcessSpec& spec)
+RigChain::RigChain(
+    SlotRouting preparedSlots,
+    const ProcessSpec& spec,
+    std::shared_ptr<SceneSelection> sceneSelection
+)
     : slots(std::move(preparedSlots))
+    , selection(std::move(sceneSelection))
     , splitMemory(slots.splits.size())
     , latency(latencyOf(slots.start)) {
     for (std::size_t i = 0; i < slots.splits.size(); ++i) {
@@ -100,6 +105,12 @@ void RigChain::processSplit(
     for (int channel = 0; channel < block.numChannels(); ++channel) {
         const auto output = block.channel(channel);
         std::ranges::transform(output, second.channel(channel), output.begin(), std::plus<>{});
+    }
+}
+
+void RigChain::selectScene(int scene) noexcept {
+    if (selection != nullptr) {
+        selection->select(scene);
     }
 }
 

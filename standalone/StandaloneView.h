@@ -16,6 +16,9 @@ public:
     void paint(juce::Graphics& graphics) override;
     void resized() override;
 
+    /// Passes keys on to the editor, wherever in the window the focus is.
+    bool keyPressed(const juce::KeyPress& key) override;
+
 private:
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
     void updateStatus();

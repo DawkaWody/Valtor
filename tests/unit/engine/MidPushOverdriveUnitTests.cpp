@@ -126,7 +126,7 @@ TEST_CASE("MidPushOverdriveUnit knobs move without clicks", "[engine][units]") {
     unit.setParameter(MidPushOverdriveUnit::level, 5.0F);
     unit.reset();
 
-    const auto output = playToneWithKnobJumps(unit, tone, parameter, 1.0F, 9.0F);
+    const auto output = playToneWithKnobJumps(unit, tone, parameter, 0.0F, 10.0F);
 
     CHECK(decibels(clickLevel(output, tone.sampleRate) / tone.amplitude) < -50.0);
 }
