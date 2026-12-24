@@ -10,6 +10,7 @@ valtor_add_library(valtor_ui
     components/TunerView.cpp
     theme/ValtorLookAndFeel.cpp
     units/CategoryStyle.cpp
+    units/FileTexts.cpp
     units/ParameterKnob.cpp
     units/UnitEditor.cpp)
 target_link_libraries(valtor_ui PUBLIC valtor_engine valtor_model)
