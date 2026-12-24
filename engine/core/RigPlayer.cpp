@@ -1,11 +1,14 @@
 #include "engine/core/RigPlayer.h"
 
 #include <algorithm>
+#include <limits>
 
 namespace valtor::engine {
 
 RigPlayer::RigPlayer()
-    : active(std::make_unique<UnitChain>().release()) {}
+    : active(std::make_unique<UnitChain>().release()) {
+    automation.fill(std::numeric_limits<float>::quiet_NaN());
+}
 
 RigPlayer::~RigPlayer() {
     delete pending.load();
@@ -37,6 +40,17 @@ void RigPlayer::setChain(UnitChain chain) {
 
 int RigPlayer::latencySamples() const noexcept {
     return latency.load(std::memory_order_relaxed);
+}
+
+void RigPlayer::setAutomation(int automationSlot, float position) noexcept {
+    float& last = automation[static_cast<std::size_t>(automationSlot)];
+    if (position == last) {
+        return;
+    }
+    last = position;
+    for (const auto& unit : *active) {
+        unit->applyAutomation(automationSlot, position);
+    }
 }
 
 void RigPlayer::process(AudioBlock block) noexcept {

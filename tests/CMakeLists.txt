@@ -4,6 +4,7 @@ include(Catch)
 add_executable(valtor_unit_tests
     support/AllocationGuard.cpp
     unit/engine/BiquadTests.cpp
+    unit/engine/ParameterPositionTests.cpp
     unit/engine/ConvolverTests.cpp
     unit/engine/DecibelsTests.cpp
     unit/engine/DelayLineTests.cpp
@@ -32,8 +33,16 @@ add_executable(valtor_unit_tests
     unit/engine/UnitContractTests.cpp
     unit/engine/UnitSlotTests.cpp
     unit/engine/WavReaderTests.cpp
+    unit/model/AutomationTests.cpp
+    unit/model/BrowserItemTests.cpp
     unit/model/DefaultRigTests.cpp
+    unit/model/FavouritesTests.cpp
+    unit/model/PresetLibraryTests.cpp
+    unit/model/PresetLoudnessTests.cpp
+    unit/model/PresetTests.cpp
     unit/model/RigControllerTests.cpp
+    unit/model/TextFileTests.cpp
+    unit/model/RigHistoryTests.cpp
     unit/model/RigStateTests.cpp
     unit/support/AllocationGuardTests.cpp)
 target_compile_options(valtor_unit_tests PRIVATE ${VALTOR_STRICT_OPTIONS})
@@ -48,6 +57,8 @@ endif()
 # Tests of the plugin processor and interface, which need JUCE.
 juce_add_console_app(valtor_app_tests)
 valtor_add_strict_sources(valtor_app_tests
+    app/AutomationTests.cpp
+    app/BrowserViewTests.cpp
     app/ChainStripTests.cpp
     ../standalone/SettingsFile.cpp
     ../standalone/audio/SafeDeviceManager.cpp
@@ -55,6 +66,7 @@ valtor_add_strict_sources(valtor_app_tests
     app/Main.cpp
     app/SafeDeviceManagerTests.cpp
     app/SafePlaybackTests.cpp
+    app/RigUndoTests.cpp
     app/SettingsFileTests.cpp
     app/TunerViewTests.cpp
     app/UnitEditorTests.cpp

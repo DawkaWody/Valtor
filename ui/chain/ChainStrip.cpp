@@ -1,11 +1,8 @@
 #include "ui/chain/ChainStrip.h"
 
-#include "engine/units/UnitRegistry.h"
 #include "ui/theme/Colours.h"
-#include "ui/units/CategoryStyle.h"
 
 #include <algorithm>
-#include <map>
 
 namespace valtor::ui {
 
@@ -47,7 +44,11 @@ ChainStrip::ChainStrip(model::RigController& rigController)
     viewport.setScrollBarThickness(scrollBarThickness);
     addButton.setTitle(TRANS("Add amp or effect"));
     addButton.setTooltip(TRANS("Add an amp or effect after the selected one"));
-    addButton.onClick = [this] { showAddMenu(); };
+    addButton.onClick = [this] {
+        if (onAddRequested) {
+            onAddRequested();
+        }
+    };
     addAndMakeVisible(viewport);
     addAndMakeVisible(addButton);
     refresh();
@@ -132,23 +133,6 @@ void ChainStrip::removeSelected() {
         refresh();
         notifyEdited();
     }
-}
-
-void ChainStrip::showAddMenu() {
-    std::map<engine::UnitCategory, juce::PopupMenu> categories;
-    const auto descriptions = engine::allUnitDescriptions();
-    for (const auto* description : descriptions) {
-        categories[description->category].addItem(
-            translated(description->name), [this, id = description->id] { addUnit(id); }
-        );
-    }
-    juce::PopupMenu menu;
-    for (const auto& [category, units] : categories) {
-        menu.addSubMenu(styleFor(category).name, units);
-    }
-    menu.showMenuAsync(
-        juce::PopupMenu::Options().withTargetComponent(addButton).withDeletionCheck(*this)
-    );
 }
 
 void ChainStrip::addUnit(std::string_view unitId) {

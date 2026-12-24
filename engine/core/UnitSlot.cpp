@@ -1,5 +1,7 @@
 #include "engine/core/UnitSlot.h"
 
+#include "engine/core/ParameterPosition.h"
+
 #include <algorithm>
 #include <cassert>
 
@@ -7,7 +9,11 @@ namespace valtor::engine {
 
 UnitSlot::UnitSlot(std::unique_ptr<Unit> unitToOwn)
     : unit(std::move(unitToOwn))
-    , parameters(unit->description().parameters.size()) {
+    , parameters(unit->description().parameters.size())
+    , automationSlots(parameters.size() + 1) {
+    for (auto& slot : automationSlots) {
+        slot.store(noAutomationSlot);
+    }
     for (std::size_t i = 0; i < parameters.size(); ++i) {
         parameters[i].store(unit->description().parameters[i].defaultValue);
     }
@@ -37,6 +43,32 @@ void UnitSlot::setBypassed(bool shouldBeBypassed) noexcept {
 
 bool UnitSlot::isBypassed() const noexcept {
     return bypassed.load(std::memory_order_relaxed);
+}
+
+void UnitSlot::setAutomationSlot(int index, int automationSlot) noexcept {
+    assert(index >= 0 && index <= switchIndex());
+    automationSlots[static_cast<std::size_t>(index)].store(
+        automationSlot, std::memory_order_relaxed
+    );
+}
+
+int UnitSlot::automationSlot(int index) const noexcept {
+    assert(index >= 0 && index <= switchIndex());
+    return automationSlots[static_cast<std::size_t>(index)].load(std::memory_order_relaxed);
+}
+
+void UnitSlot::applyAutomation(int automationSlot, float position) noexcept {
+    for (int index = 0; index <= switchIndex(); ++index) {
+        if (this->automationSlot(index) != automationSlot) {
+            continue;
+        }
+        if (index == switchIndex()) {
+            setBypassed(position < 0.5F);
+        } else {
+            const auto& range = description().parameters[static_cast<std::size_t>(index)];
+            setParameter(index, valueAtPosition(range, position));
+        }
+    }
 }
 
 int UnitSlot::latencySamples() const noexcept {

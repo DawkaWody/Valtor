@@ -128,8 +128,8 @@ Scenes keep the units they need loaded, so switching has no gap. This costs memo
 
 DAWs work best with a fixed parameter list, but a Valtor rig can change at any time. The plugin therefore exposes:
 
-- A fixed set of automation slots, proposed as 128, that can be assigned to any knob or switch
-- Fixed parameters for scene, bypass, input and output level
+- 128 automation slots that can be assigned to any knob or switch. An assigned slot takes the name of its knob
+- Fixed parameters for bypass, input and output level, and later scene
 
 Assignments are saved with the rig.
 

@@ -1,8 +1,16 @@
 # Rig data and file formats. It must not depend on JUCE.
 valtor_add_library(valtor_model
+    history/RigHistory.cpp
+    library/BrowserItem.cpp
+    library/BuiltInPresets.cpp
+    library/Favourites.cpp
+    library/Preset.cpp
+    library/PresetLibrary.cpp
+    library/TextFile.cpp
     rig/DefaultRig.cpp
     rig/RigController.cpp
-    rig/RigState.cpp)
+    rig/RigState.cpp
+    rig/UnitStateJson.cpp)
 target_link_libraries(valtor_model
     PUBLIC valtor_engine
     PRIVATE nlohmann_json::nlohmann_json)

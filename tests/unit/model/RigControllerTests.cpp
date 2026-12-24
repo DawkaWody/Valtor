@@ -115,3 +115,44 @@ TEST_CASE("RigController announces structural changes", "[model][rig]") {
 
     CHECK(rig.structureRevision() != before);
 }
+
+TEST_CASE("RigController brings back a removed unit as it was", "[model][rig]") {
+    RigPlayer player;
+    RigController rig{player};
+    const auto a = rig.addUnit(levelId, 0).value();
+    const auto b = rig.addUnit(levelId, 1).value();
+    rig.setParameter(a, 0, -20.0F);
+    const auto before = rig.snapshot();
+    rig.removeUnit(a);
+    rig.setParameter(b, 0, 6.0F);
+
+    rig.restoreSnapshot(before);
+
+    CHECK(rig.snapshot() == before);
+    CHECK(order(rig) == std::vector{a, b});
+}
+
+TEST_CASE("RigController undoes a knob without interrupting the sound", "[model][rig]") {
+    RigPlayer player;
+    RigController rig{player};
+    const auto id = rig.addUnit(levelId, 0).value();
+    rig.prepare({.sampleRate = 48000.0, .maximumBlockSize = blockSize, .numChannels = 1});
+    const auto before = rig.snapshot();
+    rig.setParameter(id, 0, -6.0F);
+    const int revision = rig.structureRevision();
+
+    rig.restoreSnapshot(before);
+
+    // A replaced chain would fade out. An unchanged one stays at full level.
+    float lowest = 1.0F;
+    for (int block = 0; block < 20; ++block) {
+        TestAudio audio{1, blockSize};
+        audio.fill(1.0F);
+        player.process(audio.block());
+        for (const float sample : audio.channel(0)) {
+            lowest = std::min(lowest, sample);
+        }
+    }
+    CHECK(lowest > 0.99F);
+    CHECK(rig.structureRevision() != revision);
+}

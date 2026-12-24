@@ -1,5 +1,6 @@
 #include "ui/units/UnitEditor.h"
 
+#include "engine/core/ParameterPosition.h"
 #include "ui/theme/Colours.h"
 #include "ui/units/CategoryStyle.h"
 
@@ -12,6 +13,7 @@ constexpr int titleHeight = 32;
 constexpr int hintHeight = 20;
 constexpr int buttonWidth = 90;
 constexpr int buttonGap = 8;
+constexpr int automateButtonWidth = 110;
 constexpr int fileRowHeight = 30;
 constexpr int fileButtonWidth = 130;
 constexpr int knobWidth = 104;
@@ -22,8 +24,9 @@ constexpr int colourBarHeight = 4;
 
 } // namespace
 
-UnitEditor::UnitEditor(model::RigController& rigController)
+UnitEditor::UnitEditor(model::RigController& rigController, AutomationHost* automationHost)
     : rig(rigController)
+    , automation(automationHost)
     , colour(colours::utility) {
     name.setFont(juce::FontOptions{titleFontSize, juce::Font::bold});
     soundHint.setMinimumHorizontalScale(0.7F);
@@ -44,6 +47,9 @@ UnitEditor::UnitEditor(model::RigController& rigController)
             notifyEdited();
         }
     };
+    automateButton.setButtonText(TRANS("Automate..."));
+    automateButton.setTooltip(TRANS("Choose what your DAW can move"));
+    automateButton.onClick = [this] { showAutomationMenu(); };
     loadButton.setButtonText(TRANS("Load IR file..."));
     loadButton.onClick = [this] { chooseFile(); };
     builtInButton.setButtonText(TRANS("Use built-in"));
@@ -60,6 +66,7 @@ UnitEditor::UnitEditor(model::RigController& rigController)
              &circuitHint,
              &onButton,
              &removeButton,
+             &automateButton,
              &fileLabel,
              &loadButton,
              &builtInButton,
@@ -77,6 +84,7 @@ void UnitEditor::show(const std::optional<model::UnitInfo>& unit) {
          std::initializer_list<juce::Component*>{&circuitHint, &onButton, &removeButton}) {
         child->setVisible(unit.has_value());
     }
+    automateButton.setVisible(unit.has_value() && automation != nullptr);
     const bool hasFile = unit && unit->description->fileKind != engine::FileKind::none;
     fileLabel.setVisible(hasFile);
     loadButton.setVisible(hasFile);
@@ -111,9 +119,76 @@ void UnitEditor::addKnob(const model::UnitInfo& unit, int index) {
     knob->onValueChange = [this, id = unit.instanceId, index](float value) {
         rig.setParameter(id, index, value);
     };
-    knob->onEditFinished = [this] { notifyEdited(); };
+    const int slot = unit.automationSlots[position];
+    if (automation != nullptr && slot != engine::noAutomationSlot) {
+        const auto& parameter = unit.description->parameters[position];
+        knob->setAutomationSlot(slot);
+        knob->onEditStarted = [this, slot] { automation->beginMove(slot); };
+        knob->onValueChange = [this, id = unit.instanceId, index, slot, &parameter](float value) {
+            rig.setParameter(id, index, value);
+            automation->move(slot, engine::positionOfValue(parameter, value));
+        };
+        knob->onEditFinished = [this, slot] {
+            automation->endMove(slot);
+            notifyEdited();
+        };
+    } else {
+        knob->onEditFinished = [this] { notifyEdited(); };
+    }
     addAndMakeVisible(*knob);
     knobs.push_back(std::move(knob));
+}
+
+void UnitEditor::updateValues(const model::UnitInfo& unit) {
+    if (unit.instanceId != shownUnit || unit.parameters.size() != knobs.size()) {
+        return;
+    }
+    onButton.setToggleState(!unit.isBypassed, juce::dontSendNotification);
+    for (std::size_t i = 0; i < knobs.size(); ++i) {
+        if (!knobs[i]->isBeingDragged()) {
+            knobs[i]->setValue(unit.parameters[i]);
+        }
+    }
+}
+
+void UnitEditor::toggleAutomation(int index) {
+    for (const auto& unit : rig.units()) {
+        if (unit.instanceId != shownUnit) {
+            continue;
+        }
+        if (unit.automationSlots.at(static_cast<std::size_t>(index)) != engine::noAutomationSlot) {
+            rig.clearAutomation(unit.instanceId, index);
+        } else {
+            rig.assignAutomation(unit.instanceId, index);
+        }
+        notifyEdited();
+    }
+}
+
+void UnitEditor::showAutomationMenu() {
+    juce::PopupMenu menu;
+    menu.addSectionHeader(TRANS("Your DAW can move:"));
+    for (const auto& unit : rig.units()) {
+        if (unit.instanceId != shownUnit) {
+            continue;
+        }
+        const auto knobDescriptions = unit.description->parameters;
+        for (std::size_t i = 0; i < unit.automationSlots.size(); ++i) {
+            const int slot = unit.automationSlots[i];
+            const bool isAssigned = slot != engine::noAutomationSlot;
+            auto text = i < knobDescriptions.size() ? translated(knobDescriptions[i].name)
+                                                    : TRANS("On/off switch");
+            if (isAssigned) {
+                text << " (" << TRANS("slot") << " " << slot + 1 << ")";
+            }
+            menu.addItem(text, true, isAssigned, [this, i] {
+                toggleAutomation(static_cast<int>(i));
+            });
+        }
+    }
+    menu.showMenuAsync(
+        juce::PopupMenu::Options().withTargetComponent(automateButton).withDeletionCheck(*this)
+    );
 }
 
 void UnitEditor::showFile(const model::UnitInfo& unit) {
@@ -180,6 +255,10 @@ void UnitEditor::resized() {
     auto titleRow = area.removeFromTop(titleHeight);
     removeButton.setBounds(titleRow.removeFromRight(buttonWidth));
     titleRow.removeFromRight(buttonGap);
+    if (automateButton.isVisible()) {
+        automateButton.setBounds(titleRow.removeFromRight(automateButtonWidth));
+        titleRow.removeFromRight(buttonGap);
+    }
     onButton.setBounds(titleRow.removeFromRight(buttonWidth));
     name.setBounds(titleRow);
     soundHint.setBounds(area.removeFromTop(hintHeight));
