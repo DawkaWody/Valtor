@@ -60,6 +60,7 @@ void RigPlayer::process(AudioBlock block) noexcept {
                            retired.load(std::memory_order_relaxed) == nullptr;
     fade.setTarget(canSwitch ? 0.0F : 1.0F);
 
+    active->setQuality(quality);
     active->process(block);
     applyFade(block);
 

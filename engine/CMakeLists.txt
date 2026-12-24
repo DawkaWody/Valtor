@@ -26,6 +26,7 @@ valtor_add_library(valtor_engine
     dsp/FeedbackDelayNetwork.cpp
     dsp/FeedbackDiodeClipper.cpp
     dsp/Oversampler.cpp
+    dsp/QualityFade.cpp
     dsp/RateConverter.cpp
     dsp/SmoothedValue.cpp
     neural/CaptureFile.cpp

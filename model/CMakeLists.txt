@@ -12,7 +12,8 @@ valtor_add_library(valtor_model
     rig/RigState.cpp
     rig/SceneList.cpp
     rig/SlotSettings.cpp
-    rig/UnitStateJson.cpp)
+    rig/UnitStateJson.cpp
+    settings/QualitySetting.cpp)
 target_link_libraries(valtor_model
     PUBLIC valtor_engine
     PRIVATE nlohmann_json::nlohmann_json)

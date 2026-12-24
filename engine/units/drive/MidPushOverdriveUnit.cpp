@@ -104,8 +104,29 @@ BiquadCoefficients toneCoefficients(double sampleRate, double position) noexcept
 
 } // namespace
 
-MidPushOverdriveUnit::Channel::Channel() noexcept
-    : clipper(clipperParts) {}
+MidPushOverdriveUnit::Circuit::Circuit(Quality quality) noexcept
+    : factor(oversamplingFactor(quality))
+    , oversampler(factor)
+    , clipper(clipperParts) {}
+
+void MidPushOverdriveUnit::Circuit::prepare(double sampleRate) noexcept {
+    oversampledRate = sampleRate * factor;
+    clipper.prepare(oversampledRate);
+    outputCapacitor.prepare(oversampledRate, outputCapacitorFrequency);
+}
+
+void MidPushOverdriveUnit::Circuit::reset() noexcept {
+    oversampler.reset();
+    clipper.reset();
+    toneFilter.reset();
+    outputCapacitor.reset();
+}
+
+double MidPushOverdriveUnit::Circuit::process(double input) noexcept {
+    return oversampler.process(inputVoltsAtFullScale * input, [this](double value) {
+        return outputCapacitor.process(toneFilter.process(clipper.process(value)));
+    });
+}
 
 MidPushOverdriveUnit::MidPushOverdriveUnit() noexcept
     : driveOhms(driveKnobToOhms(parameters[drive].defaultValue))
@@ -121,12 +142,13 @@ const UnitDescription& MidPushOverdriveUnit::description() const noexcept {
 }
 
 void MidPushOverdriveUnit::prepare(const ProcessSpec& spec) {
-    oversampledRate = spec.sampleRate * Oversampler::factor;
     channels.assign(static_cast<std::size_t>(spec.numChannels), {});
     for (auto& channel : channels) {
-        channel.clipper.prepare(oversampledRate);
-        channel.outputCapacitor.prepare(oversampledRate, outputCapacitorFrequency);
+        for (auto& circuit : channel.circuits) {
+            circuit.prepare(spec.sampleRate);
+        }
     }
+    qualityFade.prepare(spec.sampleRate);
     driveOhms.prepare(spec.sampleRate);
     levelGain.prepare(spec.sampleRate);
     tonePosition.prepare(spec.sampleRate / controlInterval);
@@ -138,12 +160,14 @@ void MidPushOverdriveUnit::reset() noexcept {
     levelGain.reset();
     tonePosition.reset();
     for (auto& channel : channels) {
-        channel.oversampler.reset();
-        channel.clipper.reset();
-        channel.toneFilter.reset();
-        channel.outputCapacitor.reset();
+        for (auto& circuit : channel.circuits) {
+            circuit.reset();
+        }
     }
-    applyTone();
+    qualityFade.reset();
+    for (const auto quality : allQualities) {
+        applyTone(quality);
+    }
     samplesUntilControl = 0;
 }
 
@@ -162,13 +186,28 @@ void MidPushOverdriveUnit::setParameter(int index, float value) noexcept {
     }
 }
 
+void MidPushOverdriveUnit::setQuality(Quality quality) noexcept {
+    if (qualityFade.start(quality)) {
+        for (auto& channel : channels) {
+            channel.circuit(quality).reset();
+        }
+        applyTone(quality);
+    }
+}
+
 void MidPushOverdriveUnit::process(AudioBlock block) noexcept {
     for (std::size_t sample = 0; sample < static_cast<std::size_t>(block.numSamples()); ++sample) {
+        const auto playing = qualityFade.playing();
+        const auto coming = qualityFade.coming();
+        const double comingShare = qualityFade.advance();
         if (samplesUntilControl == 0) {
             samplesUntilControl = controlInterval;
             if (tonePosition.isRamping()) {
                 static_cast<void>(tonePosition.next());
-                applyTone();
+                applyTone(playing);
+                if (coming != playing) {
+                    applyTone(coming);
+                }
             }
         }
         --samplesUntilControl;
@@ -178,21 +217,26 @@ void MidPushOverdriveUnit::process(AudioBlock block) noexcept {
         for (int index = 0; index < block.numChannels(); ++index) {
             auto& channel = channels[static_cast<std::size_t>(index)];
             float& audio = block.channel(index)[sample];
-            channel.clipper.setFeedbackOhms(feedbackOhms);
-            auto oversampled = channel.oversampler.upsample(inputVoltsAtFullScale * audio);
-            for (double& value : oversampled) {
-                value = channel.toneFilter.process(channel.clipper.process(value));
-                value = channel.outputCapacitor.process(value);
+            auto& circuit = channel.circuit(playing);
+            const double input = audio;
+            circuit.clipper.setFeedbackOhms(feedbackOhms);
+            double output = circuit.process(input);
+            if (coming != playing) {
+                auto& comingCircuit = channel.circuit(coming);
+                comingCircuit.clipper.setFeedbackOhms(feedbackOhms);
+                output += comingShare * (comingCircuit.process(input) - output);
             }
-            audio = static_cast<float>(gain * channel.oversampler.downsample(oversampled));
+            audio = static_cast<float>(gain * output);
         }
     }
 }
 
-void MidPushOverdriveUnit::applyTone() noexcept {
-    const auto coefficients = toneCoefficients(oversampledRate, tonePosition.value());
+void MidPushOverdriveUnit::applyTone(Quality quality) noexcept {
     for (auto& channel : channels) {
-        channel.toneFilter.setCoefficients(coefficients);
+        auto& circuit = channel.circuit(quality);
+        circuit.toneFilter.setCoefficients(
+            toneCoefficients(circuit.oversampledRate, tonePosition.value())
+        );
     }
 }
 

@@ -8,6 +8,7 @@ namespace valtor::ui {
 
 /// The words around a kind of file that a unit can load.
 struct FileTexts {
+    /// Without the dots that announce a dialog.
     juce::String loadButton;
     juce::String removeButton;
     juce::String dialogTitle;

@@ -6,6 +6,7 @@
 #include "engine/units/utility/PathMixUnit.h"
 #include "tests/support/AllocationGuard.h"
 #include "tests/support/TestAudio.h"
+#include "tests/support/UnitPlayback.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -107,6 +108,49 @@ TEST_CASE("Every unit survives extreme settings without allocating", "[engine][u
 
     CHECK(isFinite);
     CHECK(allocations == 0);
+}
+
+TEST_CASE("Every unit changes its quality without clicks", "[engine][units][contract][slow]") {
+    const auto unit = nextUnit();
+    const auto from = GENERATE(Quality::eco, Quality::normal, Quality::high);
+    const auto to = GENERATE(Quality::eco, Quality::normal, Quality::high);
+    CAPTURE(unit->description().id, static_cast<int>(from), static_cast<int>(to));
+    constexpr double sampleRate = 48000.0;
+    constexpr double seconds = 1.0;
+    // Too low to distort into the range where clicks are looked for.
+    TestAudio audio{1, static_cast<int>(sampleRate * seconds)};
+    audio.fillWithSine(55.0F, 0.1F, sampleRate);
+    unit->prepare(
+        {.sampleRate = sampleRate,
+         .maximumBlockSize = valtor::tests::playbackBlockSize,
+         .numChannels = 1}
+    );
+    int allocations = 0;
+
+    {
+        const AllocationGuard guard;
+        valtor::tests::playInBlocks(*unit, audio, [&](int start) {
+            unit->setQuality(start < static_cast<int>(sampleRate * 0.5) ? from : to);
+        });
+        allocations = guard.allocationCount();
+    }
+
+    const auto changing = valtor::tests::section(audio.channel(0), 0.45, seconds, sampleRate);
+    CHECK(allocations == 0);
+    CHECK(audio.isFinite());
+    CHECK(valtor::tests::peakAbove(changing, 5000.0, sampleRate) < 1e-4F);
+}
+
+TEST_CASE("Every unit has the same delay in every quality", "[engine][units][contract]") {
+    const auto unit = nextUnit();
+    CAPTURE(unit->description().id);
+    unit->prepare({.sampleRate = 48000.0, .maximumBlockSize = blockSize, .numChannels = 1});
+    const int latency = unit->latencySamples();
+
+    for (const auto quality : allQualities) {
+        unit->setQuality(quality);
+        CHECK(unit->latencySamples() == latency);
+    }
 }
 
 TEST_CASE("Every unit prepared for stereo also plays mono", "[engine][units][contract]") {

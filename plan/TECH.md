@@ -61,7 +61,15 @@ JUCE 8 was the version offered in the interview. JUCE 9 is current and has the s
 | Neural | NAM captures |
 | Convolution | Cabinets and user IRs |
 
-- Quality modes mainly change oversampling and solver precision. Neural captures cannot be scaled the same way, so their load must be shown clearly.
+- Quality modes change how far amps and drives are oversampled. Neural captures cannot be scaled the same way, so their load must be shown clearly. Measured at 48 kHz on one core of an Intel i5-4690K (2014), for the preset "Singing Blues Lead" and for a loud note at 4186 Hz with the overdrive's drive and the amp's volume at 10:
+
+| Mode | Oversampling | Load of the preset | Aliasing, overdrive | Aliasing, amp | Real delay per unit |
+|---|---|---|---|---|---|
+| Eco | 2 times | 4.6% | -24 dB | -39 dB | 3.7 samples |
+| Normal | 4 times | 5.8% | -55 dB | -50 dB | 3.7 samples |
+| High | 8 times | 8.2% | -74 dB | -62 dB | 4.1 samples |
+
+- Aliasing is compared with the note. For low notes and clean sounds it is too quiet to hear in every mode. Eco is also up to 0.5 dB darker at 10 kHz
 
 ### Real-time rules
 The audio thread never allocates memory, waits for a lock, reads files or logs. Rigs, captures and IRs load on other threads and are swapped in when ready.
@@ -78,7 +86,7 @@ Target: under 10 ms from note to sound in normal mode. Estimate at 48 kHz:
 | **Total** | **about 6 to 8 ms** | **about 8 to 10 ms** |
 
 - Cabinet convolution must add no delay.
-- Oversampling in normal mode uses low-delay filters.
+- Oversampling uses low-delay filters in every quality mode. Their delay, under 0.1 ms per unit, is not reported to the DAW.
 - Pitch units need more time by nature. Their delay is shown on the unit, and they are exempt from the 1 ms target.
 
 ## 6. Neural captures
