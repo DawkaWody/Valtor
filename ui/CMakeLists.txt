@@ -11,6 +11,7 @@ valtor_add_library(valtor_ui
     components/TunerView.cpp
     theme/ValtorLookAndFeel.cpp
     units/CategoryStyle.cpp
+    units/FileTexts.cpp
     units/MicrophonePanel.cpp
     units/ParameterEdits.cpp
     units/ParameterKnob.cpp

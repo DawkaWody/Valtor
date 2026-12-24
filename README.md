@@ -2,7 +2,7 @@
 
 A free virtual rig for electric guitar and bass, for Linux and Windows. It runs on its own or as a VST3 or LV2 plugin in a DAW.
 
-**Status: early development.** Valtor has one complete rig so far: a clean amp, an open-back cabinet that can also load your own impulse responses (WAV), an overdrive, noise gate, EQ, delay, reverb and a tuner. You can undo changes, save presets, and let a DAW automate any knob. There is no recording yet, the interface is a prototype, and sounds may still change between versions. See [the feature plan](plan/FEATURES.md).
+**Status: early development.** Valtor has one complete rig so far: a clean amp, an open-back cabinet that can also load your own impulse responses (WAV), a player for Neural Amp Modeler captures (.nam), an overdrive, noise gate, EQ, delay, reverb and a tuner. You can undo changes, save presets, and let a DAW automate any knob. There is no recording yet, the interface is a prototype, and sounds may still change between versions. See [the feature plan](plan/FEATURES.md).
 
 ## Build on Linux
 

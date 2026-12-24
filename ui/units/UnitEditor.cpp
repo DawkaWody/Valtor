@@ -3,6 +3,7 @@
 #include "engine/cab/MicrophoneParameters.h"
 #include "ui/theme/Colours.h"
 #include "ui/units/CategoryStyle.h"
+#include "ui/units/FileTexts.h"
 
 #include <utility>
 
@@ -53,9 +54,7 @@ UnitEditor::UnitEditor(model::RigController& rigController, AutomationHost* auto
     automateButton.setButtonText(TRANS("Automate..."));
     automateButton.setTooltip(TRANS("Choose what your DAW can move"));
     automateButton.onClick = [this] { showAutomationMenu(); };
-    loadButton.setButtonText(TRANS("Load IR file..."));
     loadButton.onClick = [this] { chooseFile(); };
-    builtInButton.setButtonText(TRANS("Use built-in"));
     builtInButton.onClick = [this] {
         if (shownUnit) {
             rig.clearFile(*shownUnit);
@@ -107,6 +106,7 @@ void UnitEditor::show(const std::optional<model::UnitInfo>& unit) {
     if (unit) {
         const auto& description = *unit->description;
         colour = styleFor(description.category).colour;
+        fileKind = description.fileKind;
         name.setText(translated(description.name), juce::dontSendNotification);
         soundHint.setText(translated(description.soundHint), juce::dontSendNotification);
         circuitHint.setText(translated(description.circuitHint), juce::dontSendNotification);
@@ -115,7 +115,11 @@ void UnitEditor::show(const std::optional<model::UnitInfo>& unit) {
         if (microphonePanel && previousPage && previousUnit == shownUnit) {
             microphonePanel->showPage(*previousPage);
         }
-        showFile(*unit);
+        if (hasFile) {
+            showFile(*unit);
+        } else {
+            circuitHint.setColour(juce::Label::textColourId, colours::quietText);
+        }
     } else {
         colour = colours::utility;
         name.setText(TRANS("Nothing here yet"), juce::dontSendNotification);
@@ -220,26 +224,41 @@ void UnitEditor::showAutomationMenu() {
 }
 
 void UnitEditor::showFile(const model::UnitInfo& unit) {
+    const auto texts = fileTextsFor(unit.description->fileKind);
+    loadButton.setButtonText(texts.loadButton);
+    builtInButton.setButtonText(texts.removeButton);
+    builtInButton.setEnabled(!unit.file.empty());
+
     const auto fileName =
         juce::File::createFileWithoutCheckingPath(juce::String::fromUTF8(unit.file.c_str()))
             .getFileName();
-    juce::String text = TRANS("Built-in response");
+    juce::String text = texts.withoutFile;
     if (unit.isFileMissing) {
-        text = TRANS("File not found, using built-in:") + " " + fileName;
+        text = texts.fileMissing + " " + fileName;
     } else if (!unit.file.empty()) {
         text = fileName;
     }
+    showFileMessage(text, fileHint(unit), unit.isFileMissing);
+}
+
+void UnitEditor::showFileMessage(
+    const juce::String& text, const juce::String& hint, bool isWarning
+) {
     fileLabel.setText(text, juce::dontSendNotification);
-    fileLabel.setColour(
-        juce::Label::textColourId, unit.isFileMissing ? colours::warning : colours::text
+    fileLabel.setColour(juce::Label::textColourId, isWarning ? colours::warning : colours::text);
+    if (hint.isNotEmpty()) {
+        circuitHint.setText(hint, juce::dontSendNotification);
+    }
+    const bool isHintWarning = isWarning && hint.isNotEmpty();
+    circuitHint.setColour(
+        juce::Label::textColourId, isHintWarning ? colours::warning : colours::quietText
     );
-    builtInButton.setEnabled(!unit.file.empty());
 }
 
 void UnitEditor::chooseFile() {
-    fileChooser = std::make_unique<juce::FileChooser>(
-        TRANS("Choose an impulse response"), juce::File{}, "*.wav"
-    );
+    const auto texts = fileTextsFor(fileKind);
+    fileChooser =
+        std::make_unique<juce::FileChooser>(texts.dialogTitle, juce::File{}, texts.filePattern);
     constexpr auto browserFlags =
         juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
     fileChooser->launchAsync(browserFlags, [this](const juce::FileChooser& chooser) {
@@ -258,10 +277,11 @@ void UnitEditor::loadFile(const juce::File& file) {
         notifyEdited();
         return;
     }
-    fileLabel.setText(
-        TRANS("This file can't be used:") + " " + file.getFileName(), juce::dontSendNotification
+    showFileMessage(
+        TRANS("This file can't be used:") + " " + file.getFileName(),
+        problemText(rig.loadProblem()),
+        true
     );
-    fileLabel.setColour(juce::Label::textColourId, colours::warning);
 }
 
 void UnitEditor::notifyEdited() const {

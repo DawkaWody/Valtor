@@ -1,5 +1,6 @@
 #include "engine/units/UnitRegistry.h"
 
+#include "engine/units/amp/NeuralCaptureUnit.h"
 #include "engine/units/amp/SparklingCleanAmpUnit.h"
 #include "engine/units/cabinet/OpenBackCabinetUnit.h"
 #include "engine/units/delay/DigitalDelayUnit.h"
@@ -25,6 +26,7 @@ constexpr auto factories = std::to_array<UnitFactory>({
     &makeUnit<DigitalDelayUnit>,
     &makeUnit<LevelUnit>,
     &makeUnit<MidPushOverdriveUnit>,
+    &makeUnit<NeuralCaptureUnit>,
     &makeUnit<NoiseGateUnit>,
     &makeUnit<OpenBackCabinetUnit>,
     &makeUnit<ParametricEqUnit>,

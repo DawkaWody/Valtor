@@ -49,6 +49,8 @@ public:
 
     /// Never call this while audio is running through the slot.
     [[nodiscard]] bool loadFile(const std::filesystem::path& file);
+    [[nodiscard]] FileProblem fileProblem() const noexcept;
+    [[nodiscard]] CapturedGear capturedGear() const noexcept;
 
     /// Never call this while audio is running through the slot.
     void prepare(const ProcessSpec& spec);

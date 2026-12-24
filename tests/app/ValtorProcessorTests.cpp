@@ -1,5 +1,7 @@
 #include "model/rig/ParameterIds.h"
 #include "plugin/ValtorProcessor.h"
+#include "tests/support/CaptureBuilder.h"
+#include "tests/support/TemporaryFolder.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -61,6 +63,30 @@ TEST_CASE("ValtorProcessor uses its saved levels from the first sample", "[app][
     processor.processBlock(buffer, midi);
 
     CHECK_THAT(buffer.getSample(0, 0), WithinAbs(0.1, 1e-4));
+}
+
+TEST_CASE("ValtorProcessor reports the delay of a new capture at once", "[app][processor]") {
+    const valtor::tests::TemporaryFolder folder;
+    const auto file = valtor::tests::CaptureBuilder::write(
+        valtor::tests::CaptureBuilder::identity(), folder.path(), "capture.nam"
+    );
+    ValtorProcessor processor;
+    auto& rig = processor.rigController();
+    rig.restore({});
+    processor.prepareToPlay(44100.0, blockSize);
+    const auto id = rig.addUnit("amp.neuralCapture", 0);
+    REQUIRE(id.has_value());
+
+    const int before = processor.getLatencySamples();
+    REQUIRE(rig.loadFile(*id, file));
+    processor.notifyRigEdited();
+    const int withCapture = processor.getLatencySamples();
+    rig.clearFile(*id);
+    processor.notifyRigEdited();
+
+    CHECK(before == 0);
+    CHECK(withCapture > 0);
+    CHECK(processor.getLatencySamples() == 0);
 }
 
 TEST_CASE("ValtorProcessor restores its state from a DAW project", "[app][processor]") {

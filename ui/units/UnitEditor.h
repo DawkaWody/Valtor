@@ -31,6 +31,9 @@ public:
     /// slot, or frees its slot.
     void toggleAutomation(int index);
 
+    /// Lets the shown unit play a file, or says why it can't.
+    void loadFile(const juce::File& file);
+
     void paint(juce::Graphics& graphics) override;
     void resized() override;
 
@@ -49,8 +52,8 @@ private:
     void addKnob(const ParameterEdits& edits, const model::UnitInfo& unit, int index);
     void showAutomationMenu();
     void showFile(const model::UnitInfo& unit);
+    void showFileMessage(const juce::String& text, const juce::String& hint, bool isWarning);
     void chooseFile();
-    void loadFile(const juce::File& file);
     void layOutKnobs(juce::Rectangle<int> area);
     void notifyEdited() const;
 
@@ -58,6 +61,7 @@ private:
     AutomationHost* automation;
     std::optional<model::InstanceId> shownUnit;
     juce::Colour colour;
+    engine::FileKind fileKind = engine::FileKind::none;
 
     juce::Label name;
     juce::Label soundHint;

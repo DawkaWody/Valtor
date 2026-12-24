@@ -26,8 +26,14 @@ valtor_add_library(valtor_engine
     dsp/FeedbackDelayNetwork.cpp
     dsp/FeedbackDiodeClipper.cpp
     dsp/Oversampler.cpp
+    dsp/RateConverter.cpp
     dsp/SmoothedValue.cpp
+    neural/CaptureFile.cpp
+    neural/CapturePlayer.cpp
+    neural/NetworkShape.cpp
+    neural/NeuralModel.cpp
     units/UnitRegistry.cpp
+    units/amp/NeuralCaptureUnit.cpp
     units/amp/SparklingCleanAmpUnit.cpp
     units/cabinet/OpenBackCabinetUnit.cpp
     units/delay/DigitalDelayUnit.cpp
@@ -37,6 +43,8 @@ valtor_add_library(valtor_engine
     units/reverb/RoomReverbUnit.cpp
     units/utility/LevelUnit.cpp
     units/utility/PathMixUnit.cpp)
+target_link_libraries(valtor_engine PRIVATE
+    neural_amp_modeler_core nlohmann_json::nlohmann_json)
 
 # This one small loop dominates the load of a cabinet. Without optimisation it
 # takes half a processor core, so a debug build could not play in real time.

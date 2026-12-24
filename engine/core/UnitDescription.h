@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/core/UnitFile.h"
+
 #include <span>
 #include <string_view>
 
@@ -23,12 +25,6 @@ enum class UnitCategory {
 enum class ParameterScale {
     linear,
     logarithmic,
-};
-
-/// Files a unit can load.
-enum class FileKind {
-    none,
-    impulseResponse,
 };
 
 /// Describes one knob or switch. The id is stored in presets and never changes.

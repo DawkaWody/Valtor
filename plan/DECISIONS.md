@@ -98,6 +98,9 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 | 53 | Paths start at -6 dB, and an empty path passes the sound through | 0 dB, silent empty path | A new split doesn't change the sound or its level, and a dry path needs no units |
 | 54 | Panning keeps the total power equal, 3 dB louder on one side when fully panned | Turning the other side down | Paths don't get quieter as they move apart |
 | 55 | Removing a path removes its units, and the other path joins the chain | Putting all units in series | Two amps in series would be very loud. Undo brings the path back |
+| 56 | Captures play with NeuralAmpModelerCore and Eigen, compiled for every 64-bit x86 processor | Compile for processors with AVX2 | The user approved the libraries. AVX2 would take about a third off the load, but the plugin would crash on processors without it |
+| 57 | Only WaveNet and LSTM captures play, without extra filters between their layers | Accept everything the library loads | ConvNet allocates memory while playing. Of captures with several sizes, the largest is used. All common captures are covered |
+| 58 | Captures with a stated loudness are matched to -24 dB | -18 dB, as in the NAM plugin | Closer to the level of Valtor's own amps. Captures that state none play as they are |
 
 ## Risks
 

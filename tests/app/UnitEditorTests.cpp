@@ -1,4 +1,6 @@
 #include "engine/units/UnitRegistry.h"
+#include "tests/support/CaptureBuilder.h"
+#include "tests/support/TemporaryFolder.h"
 #include "ui/units/ParameterKnob.h"
 #include "ui/units/UnitEditor.h"
 
@@ -11,6 +13,28 @@
 
 using Catch::Matchers::WithinRel;
 using namespace valtor;
+using valtor::tests::CaptureBuilder;
+
+namespace {
+
+juce::File juceFile(const std::filesystem::path& path) {
+    const auto text = path.u8string();
+    return juce::File{juce::String::fromUTF8(
+        reinterpret_cast<const char*>(text.data()), static_cast<int>(text.size())
+    )}; // JUCE takes UTF-8 as char.
+}
+
+bool showsText(const juce::Component& component, const juce::String& text) {
+    for (const auto* child : component.getChildren()) {
+        const auto* const label = dynamic_cast<const juce::Label*>(child);
+        if (label != nullptr && label->isVisible() && label->getText().contains(text)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
 
 namespace {
 
@@ -55,6 +79,33 @@ TEST_CASE("UnitEditor can show every unit at the smallest size", "[app][units]")
             CHECK(knobs.size() == description->parameters.size());
         }
     }
+}
+
+TEST_CASE("UnitEditor explains what a capture needs", "[app][units]") {
+    const tests::TemporaryFolder folder;
+    auto fullAmp = CaptureBuilder::identity();
+    fullAmp["metadata"] = {{"gear_type", "amp_cab"}};
+    auto unplayable = CaptureBuilder::identity();
+    unplayable["architecture"] = "ConvNet";
+    engine::RigPlayer player;
+    model::RigController rig{player};
+    ui::UnitEditor editor{rig, nullptr};
+    editor.setSize(616, 230);
+    REQUIRE(rig.addUnit("amp.neuralCapture", 0).has_value());
+
+    editor.show(rig.units().front());
+    CHECK(showsText(editor, "No capture loaded"));
+    CHECK(showsText(editor, "Load a capture file"));
+
+    editor.loadFile(juceFile(CaptureBuilder::write(fullAmp, folder.path(), "full.nam")));
+    editor.show(rig.units().front());
+    CHECK(showsText(editor, "full.nam"));
+    CHECK(showsText(editor, "Switch the cabinet off"));
+
+    editor.loadFile(juceFile(CaptureBuilder::write(unplayable, folder.path(), "other.nam")));
+    CHECK(showsText(editor, "This file can't be used: other.nam"));
+    CHECK(showsText(editor, "can't play this type of capture"));
+    CHECK(juce::String{rig.units().front().file}.endsWith("full.nam"));
 }
 
 TEST_CASE("ParameterKnob keeps values on a logarithmic scale", "[app][units]") {

@@ -22,6 +22,18 @@ UnitState withoutSwitch(UnitState mix) {
     return mix;
 }
 
+/// Returns nothing for an unknown unit.
+std::shared_ptr<engine::UnitSlot>
+makeSlot(std::string_view unitId, const std::filesystem::path& file, bool& wasFileLoaded) {
+    auto unit = engine::createUnit(unitId);
+    if (unit == nullptr) {
+        return nullptr;
+    }
+    auto slot = std::make_shared<engine::UnitSlot>(std::move(unit));
+    wasFileLoaded = !file.empty() && slot->loadFile(file);
+    return slot;
+}
+
 } // namespace
 
 RigController::RigController(engine::RigPlayer& rigPlayer)
@@ -187,13 +199,20 @@ bool RigController::loadFile(InstanceId id, const std::filesystem::path& file) {
     if (entry == nullptr) {
         return false;
     }
-    auto unit = engine::createUnit(entry->slot->description().id);
-    if (unit == nullptr || !unit->loadFile(file)) {
+    bool wasFileLoaded = false;
+    auto slot = makeSlot(entry->slot->description().id, file, wasFileLoaded);
+    lastLoadProblem = wasFileLoaded ? engine::FileProblem::none : slot->fileProblem();
+    if (!wasFileLoaded) {
         return false;
     }
     entry->file = toUtf8(file);
-    replaceSlot(*entry, std::make_shared<engine::UnitSlot>(std::move(unit)));
+    replaceSlot(*entry, std::move(slot));
     return true;
+}
+
+engine::FileProblem RigController::loadProblem() const {
+    const std::scoped_lock lock{mutex};
+    return lastLoadProblem;
 }
 
 void RigController::clearFile(InstanceId id) {
@@ -217,6 +236,8 @@ UnitInfo RigController::infoFor(const Entry& entry) {
         .file = entry.file,
         .isFileMissing = entry.isFileMissing,
         .automationSlots = {},
+        .fileProblem = entry.isFileMissing ? entry.slot->fileProblem() : engine::FileProblem::none,
+        .capturedGear = entry.slot->capturedGear(),
     };
     for (int i = 0; i < entry.slot->switchIndex(); ++i) {
         info.parameters.push_back(entry.slot->parameter(i));
@@ -351,16 +372,15 @@ std::optional<Place> RigController::placeOf(InstanceId id) const {
 }
 
 std::optional<RigController::Entry> RigController::makeEntry(const UnitState& state) {
-    auto unit = engine::createUnit(state.unitId);
-    if (unit == nullptr) {
+    bool wasFileLoaded = false;
+    auto slot = makeSlot(state.unitId, pathFromUtf8(state.file), wasFileLoaded);
+    if (slot == nullptr) {
         return std::nullopt;
     }
-    const bool hasFile = !state.file.empty();
-    const bool wasFileLoaded = hasFile && unit->loadFile(pathFromUtf8(state.file));
     Entry entry{
-        .slot = std::make_shared<engine::UnitSlot>(std::move(unit)),
+        .slot = std::move(slot),
         .file = state.file,
-        .isFileMissing = hasFile && !wasFileLoaded,
+        .isFileMissing = !state.file.empty() && !wasFileLoaded,
     };
     start(entry, state);
     return entry;
