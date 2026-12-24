@@ -22,6 +22,9 @@ struct UnitInfo {
     bool isFileMissing;
     /// One for each knob and a last one for the on/off switch.
     std::vector<int> automationSlots;
+    /// Why the file is missing.
+    engine::FileProblem fileProblem = engine::FileProblem::none;
+    engine::CapturedGear capturedGear = engine::CapturedGear::unknown;
 };
 
 /// Edits the rig. Safe to call from any thread except the audio thread.
@@ -50,6 +53,9 @@ public:
 
     /// Returns false and keeps the current sound if the file can't be used.
     [[nodiscard]] bool loadFile(InstanceId id, const std::filesystem::path& file);
+
+    /// Why the last call to loadFile() failed.
+    [[nodiscard]] engine::FileProblem loadProblem() const;
 
     /// Goes back to the unit's built-in sound.
     void clearFile(InstanceId id);
@@ -101,6 +107,7 @@ private:
     std::vector<Entry> entries;
     std::optional<engine::ProcessSpec> currentSpec;
     InstanceId nextInstanceId = 1;
+    engine::FileProblem lastLoadProblem = engine::FileProblem::none;
     std::atomic<int> revision{0};
 };
 

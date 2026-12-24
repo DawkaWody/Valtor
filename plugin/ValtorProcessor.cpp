@@ -77,6 +77,7 @@ ui::AutomationHost* ValtorProcessor::automationHost() {
 
 void ValtorProcessor::notifyRigEdited() {
     const bool haveNamesChanged = automation.followRig();
+    setLatencySamples(signalPath.latencySamples());
     updateHostDisplay(
         ChangeDetails{}.withNonParameterStateChanged(true).withParameterInfoChanged(
             haveNamesChanged
@@ -148,6 +149,7 @@ void ValtorProcessor::restore(const model::RigState& state) {
     setParameterValue(parameters, ids::outputLevel, state.outputLevelDb);
     rig.restore(state.units);
     history.reset(rig.snapshot());
+    setLatencySamples(signalPath.latencySamples());
     if (automation.followRig()) {
         updateHostDisplay(ChangeDetails{}.withParameterInfoChanged(true));
     }

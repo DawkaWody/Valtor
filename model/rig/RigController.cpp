@@ -126,12 +126,18 @@ bool RigController::loadFile(InstanceId id, const std::filesystem::path& file) {
     }
     bool wasFileLoaded = false;
     auto slot = makeSlot(entry->slot->description().id, file, wasFileLoaded);
+    lastLoadProblem = wasFileLoaded ? engine::FileProblem::none : slot->fileProblem();
     if (!wasFileLoaded) {
         return false;
     }
     entry->file = toUtf8(file);
     replaceSlot(*entry, std::move(slot));
     return true;
+}
+
+engine::FileProblem RigController::loadProblem() const {
+    const std::scoped_lock lock{mutex};
+    return lastLoadProblem;
 }
 
 void RigController::clearFile(InstanceId id) {
@@ -157,6 +163,9 @@ std::vector<UnitInfo> RigController::units() const {
             .file = entry.file,
             .isFileMissing = entry.isFileMissing,
             .automationSlots = {},
+            .fileProblem =
+                entry.isFileMissing ? entry.slot->fileProblem() : engine::FileProblem::none,
+            .capturedGear = entry.slot->capturedGear(),
         };
         for (int i = 0; i <= entry.slot->switchIndex(); ++i) {
             info.automationSlots.push_back(entry.slot->automationSlot(i));
