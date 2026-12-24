@@ -36,7 +36,7 @@ TEST_CASE("The default rig uses only units that exist", "[model][rig]") {
 
     rig.restore(defaultRig().units);
 
-    CHECK(rig.units().size() == defaultRig().units.size());
+    CHECK(rig.units().size() == defaultRig().units.start.size());
 }
 
 TEST_CASE("The default rig plays at a sensible level without allocating", "[model][rig]") {

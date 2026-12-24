@@ -1,7 +1,9 @@
 // Rules that every unit must follow. New units are covered automatically once
-// they are listed in the unit registry.
+// they are listed in the unit registry. The mix of a path isn't listed there,
+// because it can't be added by hand, but follows the same rules.
 
 #include "engine/units/UnitRegistry.h"
+#include "engine/units/utility/PathMixUnit.h"
 #include "tests/support/AllocationGuard.h"
 #include "tests/support/TestAudio.h"
 
@@ -23,8 +25,8 @@ constexpr int numBlocks = 50;
 
 std::unique_ptr<Unit> nextUnit() {
     const auto factories = allUnitFactories();
-    const auto index = GENERATE_COPY(range(std::size_t{0}, factories.size()));
-    return factories[index]();
+    const auto index = GENERATE_COPY(range(std::size_t{0}, factories.size() + 1));
+    return index < factories.size() ? factories[index]() : std::make_unique<PathMixUnit>(0);
 }
 
 void setAllParameters(Unit& unit, float ParameterDescription::* value) {

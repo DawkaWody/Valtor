@@ -17,11 +17,14 @@ namespace {
 
 constexpr int blockSize = 64;
 constexpr double sampleRate = 48000.0;
+constexpr ProcessSpec spec{
+    .sampleRate = sampleRate, .maximumBlockSize = blockSize, .numChannels = 2
+};
 
 std::shared_ptr<UnitSlot> makeSlot(float gain, bool makesStereo = false) {
     auto slot = std::make_shared<UnitSlot>(std::make_unique<TestUnit>(makesStereo));
     slot->setParameter(TestUnit::gain, gain);
-    slot->prepare({.sampleRate = sampleRate, .maximumBlockSize = blockSize, .numChannels = 2});
+    slot->prepare(spec);
     return slot;
 }
 
@@ -48,9 +51,9 @@ TEST_CASE("RigPlayer stays mono until a unit makes the sound stereo", "[engine][
     auto owned = std::make_unique<TestUnit>();
     const auto& monoUnit = *owned;
     const auto monoSlot = std::make_shared<UnitSlot>(std::move(owned));
-    monoSlot->prepare({.sampleRate = sampleRate, .maximumBlockSize = blockSize, .numChannels = 2});
+    monoSlot->prepare(spec);
     RigPlayer player;
-    player.setChain({monoSlot, makeSlot(2.0F, true)});
+    player.setChain({monoSlot, makeSlot(2.0F, true)}, spec);
     player.prepare(sampleRate);
 
     auto audio = playBlock(player);
@@ -62,11 +65,11 @@ TEST_CASE("RigPlayer stays mono until a unit makes the sound stereo", "[engine][
 
 TEST_CASE("RigPlayer changes the chain without a click", "[engine][core]") {
     RigPlayer player;
-    player.setChain({makeSlot(1.0F)});
+    player.setChain({makeSlot(1.0F)}, spec);
     player.prepare(sampleRate);
     playBlock(player);
 
-    player.setChain({makeSlot(4.0F)});
+    player.setChain({makeSlot(4.0F)}, spec);
     float previous = 1.0F;
     float largestStep = 0.0F;
     for (int i = 0; i < 20; ++i) {
@@ -85,9 +88,9 @@ TEST_CASE("RigPlayer frees no memory on the audio thread", "[engine][core][realt
     auto slot = makeSlot(1.0F);
     const std::weak_ptr<UnitSlot> observer = slot;
     RigPlayer player;
-    player.setChain({std::move(slot)});
+    player.setChain({std::move(slot)}, spec);
     player.prepare(sampleRate);
-    player.setChain({});
+    player.setChain({}, spec);
     TestAudio audio{2, blockSize, 1.0F};
 
     int allocations = 0;
@@ -97,7 +100,7 @@ TEST_CASE("RigPlayer frees no memory on the audio thread", "[engine][core][realt
         allocations += guard.allocationCount();
     }
     const bool isKeptByAudioThread = !observer.expired();
-    player.setChain({});
+    player.setChain({}, spec);
 
     CHECK(allocations == 0);
     CHECK(isKeptByAudioThread);
@@ -118,7 +121,7 @@ TEST_CASE("RigPlayer survives edits while audio runs on another thread", "[engin
     }};
 
     for (int i = 0; i < 300; ++i) {
-        player.setChain({makeSlot(1.0F), makeSlot(0.5F, i % 2 == 0)});
+        player.setChain({makeSlot(1.0F), makeSlot(0.5F, i % 2 == 0)}, spec);
     }
     shouldStop = true;
     audioThread.join();

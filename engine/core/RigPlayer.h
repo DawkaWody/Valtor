@@ -1,20 +1,15 @@
 #pragma once
 
-#include "engine/core/UnitSlot.h"
+#include "engine/core/RigChain.h"
 #include "engine/dsp/SmoothedValue.h"
 
 #include <array>
 #include <atomic>
 #include <memory>
-#include <vector>
 
 namespace valtor::engine {
 
-/// Units in playing order. Rigs share the slots they have in common, so units
-/// keep their sound when the order changes.
-using UnitChain = std::vector<std::shared_ptr<UnitSlot>>;
-
-/// Plays a chain of units and replaces it without clicks or locks.
+/// Plays a rig and replaces it without clicks or locks.
 ///
 /// prepare() and setChain() must not run at the same time as each other.
 class RigPlayer {
@@ -29,9 +24,9 @@ public:
     /// Installs the latest chain at once. Never call this while audio is running.
     void prepare(double sampleRate);
 
-    /// Hands over a new chain of prepared slots. The audio thread fades out,
-    /// switches and fades in again.
-    void setChain(UnitChain chain);
+    /// Hands over a new chain of slots, all prepared with this specification. The
+    /// audio thread fades out, switches and fades in again.
+    void setChain(SlotRouting slots, const ProcessSpec& spec);
 
     /// Audio thread. Reads mono sound from the first channel and fills them all.
     void process(AudioBlock block) noexcept;
@@ -46,16 +41,15 @@ public:
 private:
     static constexpr double fadeSeconds = 0.005;
 
-    static void processChain(const UnitChain& chain, AudioBlock block) noexcept;
     void applyFade(AudioBlock block) noexcept;
     void switchToPendingChain() noexcept;
 
     // Each chain has one owner at a time: pending belongs to whoever takes it
     // out, active to the audio thread, and retired waits to be deleted by
     // setChain(). Memory is therefore never freed on the audio thread.
-    std::atomic<UnitChain*> pending{nullptr};
-    std::atomic<UnitChain*> retired{nullptr};
-    UnitChain* active;
+    std::atomic<RigChain*> pending{nullptr};
+    std::atomic<RigChain*> retired{nullptr};
+    RigChain* active;
 
     SmoothedValue fade{1.0F, fadeSeconds};
     std::atomic<int> latency{0};

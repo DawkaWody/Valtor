@@ -11,6 +11,10 @@ constexpr int padding = 8;
 constexpr int meterWidth = 5;
 constexpr int categoryHeight = 18;
 constexpr int powerSize = 24;
+constexpr int lowTileHeight = 70;
+constexpr int lowTilePadding = 6;
+constexpr int colourBarWidth = 3;
+constexpr float lowTileFontSize = 13.0F;
 constexpr float cornerSize = 6.0F;
 constexpr float bypassedOpacity = 0.45F;
 constexpr float nameFontSize = 15.0F;
@@ -37,7 +41,8 @@ UnitTile::UnitTile(const model::UnitInfo& unit)
         }
     };
     meter.setInterceptsMouseClicks(false, false);
-    addAndMakeVisible(powerButton);
+    addChildComponent(powerButton);
+    powerButton.setVisible(!unit.isPathMix);
     addAndMakeVisible(meter);
 }
 
@@ -64,6 +69,20 @@ void UnitTile::paint(juce::Graphics& graphics) {
     graphics.drawRoundedRectangle(bounds, cornerSize, isSelected ? 2.0F : 1.0F);
 
     const float opacity = isBypassed ? bypassedOpacity : 1.0F;
+    if (isLow()) {
+        auto nameArea = getLocalBounds().reduced(lowTilePadding);
+        graphics.setColour(colour.withMultipliedAlpha(opacity));
+        graphics.fillRect(1, lowTilePadding, colourBarWidth, nameArea.getHeight());
+        nameArea.removeFromRight(meterWidth + padding / 2);
+        nameArea.setLeft(
+            powerButton.isVisible() ? powerButton.getRight() : colourBarWidth + padding
+        );
+        graphics.setColour(colours::text.withMultipliedAlpha(opacity));
+        graphics.setFont(lowTileFontSize);
+        // Two lines are easier to read than one with squeezed letters.
+        graphics.drawFittedText(name, nameArea, juce::Justification::centredLeft, 2, 1.0F);
+        return;
+    }
     auto area = getLocalBounds().reduced(padding);
     area.removeFromRight(meterWidth + padding / 2);
     auto topRow = area.removeFromTop(powerSize);
@@ -80,7 +99,19 @@ void UnitTile::paint(juce::Graphics& graphics) {
     graphics.drawFittedText(name, area, juce::Justification::centredLeft, 3);
 }
 
+bool UnitTile::isLow() const {
+    return getHeight() < lowTileHeight;
+}
+
 void UnitTile::resized() {
+    if (isLow()) {
+        auto lowArea = getLocalBounds().reduced(lowTilePadding);
+        meter.setBounds(lowArea.removeFromRight(meterWidth));
+        powerButton.setBounds(
+            lowArea.removeFromLeft(powerSize).withSizeKeepingCentre(powerSize, powerSize)
+        );
+        return;
+    }
     auto area = getLocalBounds().reduced(padding);
     meter.setBounds(area.removeFromRight(meterWidth));
     powerButton.setBounds(area.removeFromTop(powerSize).removeFromLeft(powerSize));
@@ -94,13 +125,13 @@ void UnitTile::mouseDown(const juce::MouseEvent& /*event*/) {
 
 void UnitTile::mouseDrag(const juce::MouseEvent& event) {
     if (event.mouseWasDraggedSinceMouseDown() && onDragged) {
-        onDragged(event.getEventRelativeTo(getParentComponent()).x);
+        onDragged(event.getEventRelativeTo(getParentComponent()).getPosition());
     }
 }
 
 void UnitTile::mouseUp(const juce::MouseEvent& event) {
     if (event.mouseWasDraggedSinceMouseDown() && onDropped) {
-        onDropped(event.getEventRelativeTo(getParentComponent()).x);
+        onDropped(event.getEventRelativeTo(getParentComponent()).getPosition());
     }
 }
 

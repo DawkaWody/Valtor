@@ -1,12 +1,12 @@
 #include "engine/core/RigPlayer.h"
 
-#include <algorithm>
 #include <limits>
+#include <utility>
 
 namespace valtor::engine {
 
 RigPlayer::RigPlayer()
-    : active(std::make_unique<UnitChain>().release()) {
+    : active(std::make_unique<RigChain>().release()) {
     automation.fill(std::numeric_limits<float>::quiet_NaN());
 }
 
@@ -25,14 +25,9 @@ void RigPlayer::prepare(double sampleRate) {
     fade.prepare(sampleRate);
 }
 
-void RigPlayer::setChain(UnitChain chain) {
-    int total = 0;
-    for (const auto& slot : chain) {
-        total += slot->latencySamples();
-    }
-    latency.store(total, std::memory_order_relaxed);
-
-    auto next = std::make_unique<UnitChain>(std::move(chain));
+void RigPlayer::setChain(SlotRouting slots, const ProcessSpec& spec) {
+    auto next = std::make_unique<RigChain>(std::move(slots), spec);
+    latency.store(next->latencySamples(), std::memory_order_relaxed);
     // A chain that was still waiting was never played, so it is ours to delete.
     delete pending.exchange(next.release(), std::memory_order_acq_rel);
     delete retired.exchange(nullptr, std::memory_order_acquire);
@@ -48,9 +43,7 @@ void RigPlayer::setAutomation(int automationSlot, float position) noexcept {
         return;
     }
     last = position;
-    for (const auto& unit : *active) {
-        unit->applyAutomation(automationSlot, position);
-    }
+    active->applyAutomation(automationSlot, position);
 }
 
 void RigPlayer::process(AudioBlock block) noexcept {
@@ -58,30 +51,12 @@ void RigPlayer::process(AudioBlock block) noexcept {
                            retired.load(std::memory_order_relaxed) == nullptr;
     fade.setTarget(canSwitch ? 0.0F : 1.0F);
 
-    processChain(*active, block);
+    active->process(block);
     applyFade(block);
 
     if (canSwitch && !fade.isRamping()) {
         switchToPendingChain();
     }
-}
-
-void RigPlayer::processChain(const UnitChain& chain, AudioBlock block) noexcept {
-    int activeChannels = 1;
-    const auto makeStereo = [&block, &activeChannels] {
-        for (int channel = activeChannels; channel < block.numChannels(); ++channel) {
-            std::ranges::copy(block.channel(0), block.channel(channel).begin());
-        }
-        activeChannels = block.numChannels();
-    };
-
-    for (const auto& slot : chain) {
-        if (slot->description().makesStereo) {
-            makeStereo();
-        }
-        slot->process(block.firstChannels(activeChannels));
-    }
-    makeStereo();
 }
 
 void RigPlayer::applyFade(AudioBlock block) noexcept {

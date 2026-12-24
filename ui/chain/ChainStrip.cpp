@@ -8,32 +8,52 @@ namespace valtor::ui {
 
 namespace {
 
-constexpr int tileWidth = 124;
 constexpr int gap = 8;
-constexpr int tilePitch = tileWidth + gap;
-constexpr int addButtonWidth = 40;
+constexpr int buttonWidth = 48;
 constexpr int scrollBarThickness = 8;
-constexpr float markerWidth = 3.0F;
+constexpr int scrollBarSpace = scrollBarThickness + 2;
+
+std::optional<Direction> directionOf(const juce::KeyPress& key) {
+    if (key.isKeyCode(juce::KeyPress::leftKey)) {
+        return Direction::left;
+    }
+    if (key.isKeyCode(juce::KeyPress::rightKey)) {
+        return Direction::right;
+    }
+    if (key.isKeyCode(juce::KeyPress::upKey)) {
+        return Direction::up;
+    }
+    if (key.isKeyCode(juce::KeyPress::downKey)) {
+        return Direction::down;
+    }
+    return std::nullopt;
+}
 
 } // namespace
 
-void ChainStrip::Row::setMarker(std::optional<int> x) {
-    if (markerX != x) {
-        markerX = x;
+void ChainStrip::Row::setLines(std::vector<juce::Rectangle<int>> newLines) {
+    lines = std::move(newLines);
+    repaint();
+}
+
+void ChainStrip::Row::setMarker(std::optional<juce::Rectangle<int>> newMarker) {
+    if (marker != newMarker) {
+        marker = newMarker;
         repaint();
     }
 }
 
+void ChainStrip::Row::paint(juce::Graphics& graphics) {
+    graphics.setColour(colours::outline);
+    for (const auto& line : lines) {
+        graphics.fillRect(line);
+    }
+}
+
 void ChainStrip::Row::paintOverChildren(juce::Graphics& graphics) {
-    if (markerX) {
+    if (marker) {
         graphics.setColour(colours::accent);
-        graphics.fillRoundedRectangle(
-            static_cast<float>(*markerX) - markerWidth / 2.0F,
-            0.0F,
-            markerWidth,
-            static_cast<float>(getHeight()),
-            markerWidth / 2.0F
-        );
+        graphics.fillRect(*marker);
     }
 }
 
@@ -50,15 +70,19 @@ ChainStrip::ChainStrip(model::RigController& rigController)
         }
     };
     addAndMakeVisible(viewport);
+    splitButton.setButtonText(TRANS("Split"));
+    splitButton.setTitle(TRANS("Split into two paths"));
+    splitButton.setTooltip(TRANS("Split the chain into two parallel paths at the selected unit"));
+    splitButton.onClick = [this] { addSplit(); };
     addAndMakeVisible(addButton);
+    addAndMakeVisible(splitButton);
     refresh();
 }
 
 void ChainStrip::refresh() {
     tiles.clear();
-    for (const auto& unit : rig.units()) {
-        addTile(unit);
-    }
+    shownRig = rig.layout();
+    forEachUnit(shownRig, [this](const model::UnitInfo& unit) { addTile(unit); });
     resized();
 
     // If the selected unit is gone, its neighbour takes over.
@@ -70,10 +94,14 @@ void ChainStrip::addTile(const model::UnitInfo& unit) {
     auto tile = std::make_unique<UnitTile>(unit);
     tile->onSelected = [this, id = unit.instanceId] { select(id); };
     tile->onBypassToggled = [this, id = unit.instanceId] { toggleBypass(id); };
-    tile->onDragged = [this](int x) {
-        row.setMarker(juce::jmax(2, gapAt(x) * tilePitch - gap / 2));
-    };
-    tile->onDropped = [this, id = unit.instanceId](int x) { drop(id, x); };
+    if (!unit.isPathMix) {
+        tile->onDragged = [this](juce::Point<int> position) {
+            row.setMarker(layout.gapAt(position).marker);
+        };
+        tile->onDropped = [this, id = unit.instanceId](juce::Point<int> position) {
+            drop(id, position);
+        };
+    }
     row.addAndMakeVisible(*tile);
     tiles.push_back(std::move(tile));
 }
@@ -94,6 +122,7 @@ void ChainStrip::select(std::optional<model::InstanceId> id) {
     for (const auto& tile : tiles) {
         tile->setSelected(tile->instanceId() == id);
     }
+    updateSplitButton();
     if (onSelectionChanged) {
         onSelectionChanged();
     }
@@ -117,7 +146,7 @@ void ChainStrip::selectIndex(int index) {
 
 void ChainStrip::toggleBypass(model::InstanceId id) {
     for (const auto& unit : rig.units()) {
-        if (unit.instanceId != id) {
+        if (unit.instanceId != id || unit.isPathMix) {
             continue;
         }
         rig.setBypassed(id, !unit.isBypassed);
@@ -135,26 +164,79 @@ void ChainStrip::removeSelected() {
     }
 }
 
+void ChainStrip::addSplit() {
+    if (const auto secondPath = rig.addSplit(selected)) {
+        selected = secondPath;
+        refresh();
+        notifyEdited();
+    }
+}
+
+void ChainStrip::updateSplitButton() {
+    const auto place = selected ? placeOf(*selected) : std::nullopt;
+    const bool isOnPath = selected && (!place || place->path);
+    splitButton.setEnabled(!isOnPath); // A path can't split again.
+}
+
+std::optional<engine::Place> ChainStrip::placeOf(model::InstanceId id) const {
+    return shownRig.placeOf([id](const model::UnitInfo& unit) { return unit.instanceId == id; });
+}
+
+engine::Place ChainStrip::placeAfterSelected() const {
+    if (!selected) {
+        return {};
+    }
+    if (auto place = placeOf(*selected)) {
+        ++place->index;
+        return *place;
+    }
+    for (std::size_t split = 0; split < shownRig.splits.size(); ++split) {
+        const auto& paths = shownRig.splits[split].paths;
+        for (std::size_t path = 0; path < paths.size(); ++path) {
+            if (paths[path].mix.instanceId == selected) {
+                return {
+                    static_cast<int>(paths[path].units.size()),
+                    static_cast<int>(split),
+                    static_cast<int>(path),
+                };
+            }
+        }
+    }
+    return {};
+}
+
 void ChainStrip::addUnit(std::string_view unitId) {
-    const int position = tiles.empty() ? 0 : indexOf(selected) + 1;
-    if (const auto id = rig.addUnit(unitId, position)) {
+    if (const auto id = rig.addUnit(unitId, placeAfterSelected())) {
         selected = id;
         refresh();
         notifyEdited();
     }
 }
 
-void ChainStrip::drop(model::InstanceId id, int x) {
+void ChainStrip::drop(model::InstanceId id, juce::Point<int> position) {
     row.setMarker(std::nullopt);
-    const int from = indexOf(id);
-    const int target = gapAt(x);
-    // Taking the unit out moves everything after it one place to the left.
-    const int position = target > from ? target - 1 : target;
-    if (position == from) {
+    const auto from = placeOf(id);
+    if (!from) {
         return;
     }
-    rig.moveUnit(id, position);
-    notifyEdited();
+    auto target = layout.gapAt(position).place;
+    if (target.isInSameSeriesAs(*from) && target.index > from->index) {
+        --target.index; // Taking the unit out moves everything after it.
+    }
+    if (target != *from) {
+        rig.moveUnit(id, target);
+        notifyEdited();
+    }
+}
+
+void ChainStrip::moveSelected(Direction direction) {
+    const auto from = selected ? placeOf(*selected) : std::nullopt;
+    const auto target = from ? placeTowards(shownRig, *from, direction) : std::nullopt;
+    if (target) {
+        rig.moveUnit(*selected, *target);
+        refresh();
+        notifyEdited();
+    }
 }
 
 void ChainStrip::notifyEdited() const {
@@ -169,26 +251,15 @@ int ChainStrip::indexOf(std::optional<model::InstanceId> id) const {
     return match == tiles.end() ? -1 : static_cast<int>(match - tiles.begin());
 }
 
-int ChainStrip::gapAt(int x) const {
-    return juce::jlimit(0, static_cast<int>(tiles.size()), (x + tilePitch / 2) / tilePitch);
-}
-
 bool ChainStrip::keyPressed(const juce::KeyPress& key) {
     if (!selected) {
         return false;
     }
-    const int index = indexOf(selected);
-    const bool isLeft = key.isKeyCode(juce::KeyPress::leftKey);
-    if (isLeft || key.isKeyCode(juce::KeyPress::rightKey)) {
-        const int target = isLeft ? index - 1 : index + 1;
+    if (const auto direction = directionOf(key)) {
         if (key.getModifiers().isCommandDown()) {
-            if (target >= 0) {
-                rig.moveUnit(*selected, target);
-                refresh();
-                notifyEdited();
-            }
-        } else {
-            selectIndex(target);
+            moveSelected(*direction);
+        } else if (const auto next = layout.neighbour(*selected, *direction)) {
+            selectIndex(indexOf(next));
         }
         return true;
     }
@@ -204,22 +275,26 @@ bool ChainStrip::keyPressed(const juce::KeyPress& key) {
 }
 
 void ChainStrip::paint(juce::Graphics& graphics) {
-    // The signal line behind the tiles.
+    // The signal line continues from the last tile to the edge.
+    const int y = viewport.getY() + row.getHeight() / 2;
     graphics.setColour(colours::outline);
-    graphics.fillRect(0, viewport.getBounds().getCentreY() - 1, getWidth(), 2);
+    graphics.fillRect(viewport.getRight(), y - 1, getWidth() - viewport.getRight(), 2);
 }
 
 void ChainStrip::resized() {
     auto area = getLocalBounds();
-    addButton.setBounds(
-        area.removeFromRight(addButtonWidth).withSizeKeepingCentre(addButtonWidth, addButtonWidth)
-    );
+    auto buttons = area.removeFromRight(buttonWidth).withTrimmedBottom(scrollBarSpace);
+    addButton.setBounds(buttons.removeFromTop((buttons.getHeight() - gap) / 2));
+    buttons.removeFromTop(gap);
+    splitButton.setBounds(buttons);
     area.removeFromRight(gap);
     viewport.setBounds(area);
-    const int width = static_cast<int>(tiles.size()) * tilePitch;
-    row.setSize(width, area.getHeight() - scrollBarThickness - 2);
+
+    layout = ChainLayout{shownRig, area.withTrimmedBottom(scrollBarSpace)};
+    row.setSize(juce::jmax(area.getWidth(), layout.width()), area.getHeight() - scrollBarSpace);
+    row.setLines(layout.lines());
     for (std::size_t i = 0; i < tiles.size(); ++i) {
-        tiles[i]->setBounds(static_cast<int>(i) * tilePitch, 0, tileWidth, row.getHeight());
+        tiles[i]->setBounds(layout.tiles()[i].bounds);
     }
 }
 

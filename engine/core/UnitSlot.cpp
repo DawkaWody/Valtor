@@ -90,10 +90,8 @@ void UnitSlot::prepare(const ProcessSpec& spec) {
     }
     unit->reset();
 
-    dryAudio.assign(
-        static_cast<std::size_t>(spec.numChannels),
-        std::vector<float>(static_cast<std::size_t>(spec.maximumBlockSize))
-    );
+    dryAudio.prepare(spec.numChannels, spec.maximumBlockSize);
+    dryDelay.prepare(spec.numChannels, unit->latencySamples());
     effectAmount.setTarget(isBypassed() ? 0.0F : 1.0F);
     effectAmount.prepare(spec.sampleRate);
 }
@@ -102,7 +100,12 @@ void UnitSlot::process(AudioBlock block) noexcept {
     const bool wasSilent = effectAmount.value() == 0.0F && !effectAmount.isRamping();
     effectAmount.setTarget(isBypassed() ? 0.0F : 1.0F);
 
-    if (effectAmount.isRamping()) {
+    const bool isFading = effectAmount.isRamping();
+    const bool isLate = unit->latencySamples() > 0;
+    if (isFading || isLate) {
+        storeDryAudio(block); // Always when late, so that a bypass finds the past sound.
+    }
+    if (isFading) {
         if (wasSilent) {
             applyChangedParameters();
             unit->reset(); // Drops sound left over from before the bypass.
@@ -111,11 +114,24 @@ void UnitSlot::process(AudioBlock block) noexcept {
     } else if (!wasSilent) {
         applyChangedParameters();
         unit->process(block);
+    } else if (isLate) {
+        const auto dry = dryAudio.block(block.numChannels(), block.numSamples());
+        for (int channel = 0; channel < block.numChannels(); ++channel) {
+            std::ranges::copy(dry.channel(channel), block.channel(channel).begin());
+        }
     }
 
     for (int channel = 0; channel < block.numChannels(); ++channel) {
         peakMeter.push(block.channel(channel));
     }
+}
+
+void UnitSlot::storeDryAudio(AudioBlock block) noexcept {
+    const auto dry = dryAudio.block(block.numChannels(), block.numSamples());
+    for (int channel = 0; channel < block.numChannels(); ++channel) {
+        std::ranges::copy(block.channel(channel), dry.channel(channel).begin());
+    }
+    dryDelay.process(dry);
 }
 
 void UnitSlot::applyChangedParameters() noexcept {
@@ -129,19 +145,14 @@ void UnitSlot::applyChangedParameters() noexcept {
 }
 
 void UnitSlot::processWithFade(AudioBlock block) noexcept {
-    for (int channel = 0; channel < block.numChannels(); ++channel) {
-        std::ranges::copy(
-            block.channel(channel), dryAudio[static_cast<std::size_t>(channel)].begin()
-        );
-    }
-
     applyChangedParameters();
     unit->process(block);
 
+    const auto dryBlock = dryAudio.block(block.numChannels(), block.numSamples());
     for (std::size_t sample = 0; sample < static_cast<std::size_t>(block.numSamples()); ++sample) {
         const float amount = effectAmount.next();
         for (int channel = 0; channel < block.numChannels(); ++channel) {
-            const float dry = dryAudio[static_cast<std::size_t>(channel)][sample];
+            const float dry = dryBlock.channel(channel)[sample];
             float& output = block.channel(channel)[sample];
             output = dry + amount * (output - dry);
         }

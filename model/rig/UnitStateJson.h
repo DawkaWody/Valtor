@@ -4,14 +4,14 @@
 
 #include <nlohmann/json.hpp>
 
-#include <vector>
-
 /// The part of the file format shared by rigs and presets. Used only inside model.
 namespace valtor::model {
 
-[[nodiscard]] nlohmann::json unitsToJson(const std::vector<UnitState>& units);
+/// Adds the units and splits to a JSON object.
+void writeUnits(nlohmann::json& json, const RigUnits& units);
 
-/// Leaves out damaged units. Anything that isn't a list gives an empty rig.
-[[nodiscard]] std::vector<UnitState> unitsFromJson(const nlohmann::json& list);
+/// Reads them from an object, which has no splits in older formats. Leaves out
+/// whatever is damaged. Settings are checked when the rig is loaded.
+[[nodiscard]] RigUnits readUnits(const nlohmann::json& json);
 
 } // namespace valtor::model

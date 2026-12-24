@@ -94,6 +94,10 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 | 49 | Two built-in presets for now, one clean and one overdriven | Six presets | The user found six too similar while there are few effects. More follow with more units |
 | 50 | Microphones are moved with a few filters and short echoes instead of new impulse responses | Build responses on another thread and hand them over | No extra thread, nothing to hand over, and a DAW's fast export matches live playing exactly. The first cabinet is a model, so nothing measured is lost. Recorded cabinets will need another way |
 | 51 | Moving a microphone keeps the loudness the same | Quieter with distance, as in reality | Places can be compared fairly. Each microphone has its own level knob |
+| 52 | Splits have two paths and can't be nested | Free graph at once | Enough for two amps or a wet/dry rig. The graph view of M5 can replace the shape later |
+| 53 | Paths start at -6 dB, and an empty path passes the sound through | 0 dB, silent empty path | A new split doesn't change the sound or its level, and a dry path needs no units |
+| 54 | Panning keeps the total power equal, 3 dB louder on one side when fully panned | Turning the other side down | Paths don't get quieter as they move apart |
+| 55 | Removing a path removes its units, and the other path joins the chain | Putting all units in series | Two amps in series would be very loud. Undo brings the path back |
 
 ## Risks
 

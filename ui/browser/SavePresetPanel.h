@@ -24,7 +24,7 @@ public:
     void resized() override;
 
     /// Provides the units to save.
-    std::function<std::vector<model::UnitState>()> currentUnits;
+    std::function<model::RigUnits()> currentUnits;
     std::function<void()> onSaved;
     std::function<void()> onCancelled;
 

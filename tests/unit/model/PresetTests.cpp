@@ -33,8 +33,8 @@ TEST_CASE("The first preset format still loads", "[model][preset][compatibility]
     REQUIRE(preset.has_value());
     CHECK(preset->name == "Old");
     CHECK(preset->tags == std::vector<std::string>{"warm"});
-    REQUIRE(preset->units.size() == 1);
-    CHECK(preset->units.front().parameters.at("level") == 1.5F);
+    REQUIRE(preset->units.start.size() == 1);
+    CHECK(preset->units.start.front().parameters.at("level") == 1.5F);
 }
 
 TEST_CASE("Damaged and newer presets are rejected", "[model][preset]") {
@@ -52,13 +52,14 @@ TEST_CASE("Built-in presets use only units and knobs that exist", "[model][prese
         RigPlayer player;
         RigController rig{player};
         rig.restore(preset.units);
-        const auto loaded = rig.state();
+        const auto expected = preset.units.start;
+        const auto loaded = rig.state().start;
 
         CHECK(names.insert(preset.name).second);
         CHECK_FALSE(preset.tags.empty());
-        REQUIRE(loaded.size() == preset.units.size());
+        REQUIRE(loaded.size() == expected.size());
         for (std::size_t i = 0; i < loaded.size(); ++i) {
-            for (const auto& [id, value] : preset.units[i].parameters) {
+            for (const auto& [id, value] : expected[i].parameters) {
                 CAPTURE(id);
                 REQUIRE(loaded[i].parameters.contains(id));
                 CHECK(loaded[i].parameters.at(id) == value);

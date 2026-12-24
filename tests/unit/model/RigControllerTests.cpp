@@ -89,7 +89,7 @@ TEST_CASE("RigController remembers a file it could not load", "[model][rig]") {
     rig.restore({{.unitId = levelId, .parameters = {}, .file = "/missing.wav"}});
 
     CHECK(rig.units()[0].isFileMissing);
-    CHECK(rig.state()[0].file == "/missing.wav");
+    CHECK(rig.state().start[0].file == "/missing.wav");
 }
 
 TEST_CASE("RigController changes are heard", "[model][rig]") {

@@ -1,5 +1,6 @@
 #include "engine/core/UnitSlot.h"
 #include "tests/support/AllocationGuard.h"
+#include "tests/support/LateUnit.h"
 #include "tests/support/TestAudio.h"
 #include "tests/support/TestUnit.h"
 
@@ -8,6 +9,7 @@
 using valtor::engine::ProcessSpec;
 using valtor::engine::UnitSlot;
 using valtor::tests::AllocationGuard;
+using valtor::tests::LateUnit;
 using valtor::tests::TestAudio;
 using valtor::tests::TestUnit;
 
@@ -81,6 +83,20 @@ TEST_CASE("UnitSlot saves work while bypassed and resets when switched on", "[en
 
     CHECK(processedWhileBypassed == 0);
     CHECK(unit.resetCount == resetsBefore + 1);
+}
+
+TEST_CASE("UnitSlot is equally late when bypassed", "[engine][core]") {
+    UnitSlot slot{std::make_unique<LateUnit>(5)};
+    slot.setBypassed(true);
+    slot.prepare(spec);
+    TestAudio audio{2, blockSize};
+    audio.channel(1).front() = 1.0F;
+
+    slot.process(audio.block());
+
+    std::vector<float> expected(blockSize, 0.0F);
+    expected[5] = 1.0F;
+    CHECK(audio.channel(1) == expected);
 }
 
 TEST_CASE("UnitSlot does not allocate while processing", "[engine][core][realtime]") {

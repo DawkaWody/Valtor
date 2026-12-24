@@ -62,7 +62,7 @@ std::vector<float> guitarRiff() {
 }
 
 /// Level in dB with less bass and more treble, roughly as ears weigh them.
-double loudnessDb(const std::vector<UnitState>& units, const std::vector<float>& riff) {
+double loudnessDb(const RigUnits& units, const std::vector<float>& riff) {
     RigPlayer player;
     RigController rig{player};
     rig.restore(units);

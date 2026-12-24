@@ -12,9 +12,11 @@ valtor_add_library(valtor_engine
     cab/MicrophoneModel.cpp
     cab/MicrophonePair.cpp
     cab/WavReader.cpp
+    core/RigChain.cpp
     core/RigPlayer.cpp
     core/SignalPath.cpp
     core/UnitSlot.cpp
+    dsp/AlignmentDelay.cpp
     dsp/AllpassDiffuser.cpp
     dsp/Biquad.cpp
     dsp/Convolver.cpp
@@ -33,7 +35,8 @@ valtor_add_library(valtor_engine
     units/dynamics/NoiseGateUnit.cpp
     units/eq/ParametricEqUnit.cpp
     units/reverb/RoomReverbUnit.cpp
-    units/utility/LevelUnit.cpp)
+    units/utility/LevelUnit.cpp
+    units/utility/PathMixUnit.cpp)
 
 # This one small loop dominates the load of a cabinet. Without optimisation it
 # takes half a processor core, so a debug build could not play in real time.

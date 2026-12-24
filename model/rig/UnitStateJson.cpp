@@ -1,5 +1,8 @@
 #include "model/rig/UnitStateJson.h"
 
+#include <algorithm>
+#include <utility>
+
 namespace valtor::model {
 
 namespace {
@@ -11,6 +14,11 @@ constexpr auto bypassedKey = "bypassed";
 constexpr auto parametersKey = "parameters";
 constexpr auto fileKey = "file";
 constexpr auto automationKey = "automation";
+constexpr auto unitsKey = "units";
+constexpr auto splitsKey = "splits";
+constexpr auto pathsKey = "paths";
+constexpr auto mixKey = "mix";
+constexpr auto afterKey = "after";
 
 Json toJsonObject(const UnitState& unit) {
     Json json{
@@ -63,9 +71,7 @@ std::optional<UnitState> readUnit(const Json& json) {
     return unit;
 }
 
-} // namespace
-
-Json unitsToJson(const std::vector<UnitState>& units) {
+Json seriesToJson(const std::vector<UnitState>& units) {
     Json list = Json::array();
     for (const auto& unit : units) {
         list.push_back(toJsonObject(unit));
@@ -73,14 +79,67 @@ Json unitsToJson(const std::vector<UnitState>& units) {
     return list;
 }
 
-std::vector<UnitState> unitsFromJson(const Json& list) {
+std::vector<UnitState> readSeries(const Json& json, const char* key) {
     std::vector<UnitState> units;
-    if (!list.is_array()) {
+    const auto list = json.find(key);
+    if (list == json.end() || !list->is_array()) {
         return units;
     }
-    for (const auto& entry : list) {
+    for (const auto& entry : *list) {
         if (auto unit = readUnit(entry)) {
             units.push_back(std::move(*unit));
+        }
+    }
+    return units;
+}
+
+engine::Split<UnitState> readSplit(const Json& json) {
+    engine::Split<UnitState> split;
+    split.after = readSeries(json, afterKey);
+    const auto paths = json.find(pathsKey);
+    if (paths == json.end() || !paths->is_array()) {
+        return split;
+    }
+    for (std::size_t i = 0; i < std::min(paths->size(), split.paths.size()); ++i) {
+        const auto& path = (*paths)[i];
+        if (!path.is_object()) {
+            continue;
+        }
+        split.paths[i].units = readSeries(path, unitsKey);
+        if (const auto mix = path.find(mixKey); mix != path.end()) {
+            split.paths[i].mix = readUnit(*mix).value_or(UnitState{});
+        }
+    }
+    return split;
+}
+
+} // namespace
+
+void writeUnits(Json& json, const RigUnits& units) {
+    Json splits = Json::array();
+    for (const auto& split : units.splits) {
+        Json paths = Json::array();
+        for (const auto& path : split.paths) {
+            paths.push_back(
+                {{unitsKey, seriesToJson(path.units)}, {mixKey, toJsonObject(path.mix)}}
+            );
+        }
+        splits.push_back({{pathsKey, std::move(paths)}, {afterKey, seriesToJson(split.after)}});
+    }
+    json[unitsKey] = seriesToJson(units.start);
+    json[splitsKey] = std::move(splits);
+}
+
+RigUnits readUnits(const Json& json) {
+    RigUnits units;
+    units.start = readSeries(json, unitsKey);
+    const auto splits = json.find(splitsKey);
+    if (splits == json.end() || !splits->is_array()) {
+        return units;
+    }
+    for (const auto& split : *splits) {
+        if (split.is_object()) {
+            units.splits.push_back(readSplit(split));
         }
     }
     return units;

@@ -8,7 +8,8 @@ namespace {
 
 using Json = nlohmann::json;
 
-constexpr int currentFormatVersion = 1;
+// Version 2 added parallel paths.
+constexpr int currentFormatVersion = 2;
 constexpr auto formatVersionKey = "formatVersion";
 constexpr auto nameKey = "name";
 constexpr auto tagsKey = "tags";
@@ -37,12 +38,12 @@ std::vector<std::string> readTags(const Json& json) {
 } // namespace
 
 std::string toJson(const Preset& preset) {
-    const Json json{
+    Json json{
         {formatVersionKey, currentFormatVersion},
         {nameKey, preset.name},
         {tagsKey, preset.tags},
-        {unitsKey, unitsToJson(preset.units)},
     };
+    writeUnits(json, preset.units);
     return json.dump(2, ' ', false, Json::error_handler_t::replace);
 }
 
@@ -59,7 +60,7 @@ std::optional<Preset> presetFromJson(std::string_view text) {
     return Preset{
         .name = name->get<std::string>(),
         .tags = readTags(json),
-        .units = unitsFromJson(*units),
+        .units = readUnits(json),
     };
 }
 
