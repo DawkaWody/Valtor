@@ -34,6 +34,7 @@ add_executable(valtor_unit_tests
     unit/engine/WavReaderTests.cpp
     unit/model/DefaultRigTests.cpp
     unit/model/RigControllerTests.cpp
+    unit/model/RigHistoryTests.cpp
     unit/model/RigStateTests.cpp
     unit/support/AllocationGuardTests.cpp)
 target_compile_options(valtor_unit_tests PRIVATE ${VALTOR_STRICT_OPTIONS})
@@ -55,6 +56,7 @@ valtor_add_strict_sources(valtor_app_tests
     app/Main.cpp
     app/SafeDeviceManagerTests.cpp
     app/SafePlaybackTests.cpp
+    app/RigUndoTests.cpp
     app/SettingsFileTests.cpp
     app/TunerViewTests.cpp
     app/UnitEditorTests.cpp

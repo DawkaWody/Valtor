@@ -19,6 +19,24 @@ struct UnitState {
     bool operator==(const UnitState&) const = default;
 };
 
+/// Identifies a unit in the rig for as long as it exists. Never saved.
+using InstanceId = int;
+
+/// The units at one moment, for undo. It remembers which unit is which, so that
+/// going back leaves the others playing.
+struct RigSnapshot {
+    struct Unit {
+        InstanceId instanceId;
+        UnitState state;
+
+        bool operator==(const Unit&) const = default;
+    };
+
+    std::vector<Unit> units;
+
+    bool operator==(const RigSnapshot&) const = default;
+};
+
 /// Everything needed to restore a sound.
 struct RigState {
     float inputLevelDb = 0.0F;

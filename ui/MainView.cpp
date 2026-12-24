@@ -8,6 +8,9 @@ namespace valtor::ui {
 namespace {
 
 constexpr int margin = 12;
+constexpr int toolbarHeight = 28;
+constexpr int toolbarButtonWidth = 80;
+constexpr int toolbarGap = 8;
 constexpr int levelsHeight = 110;
 constexpr int levelsWidth = 110;
 constexpr int chainHeight = 110;
@@ -19,9 +22,11 @@ constexpr int updatesPerSecond = 30;
 MainView::MainView(
     juce::AudioProcessorValueTreeState& parameters,
     model::RigController& rigController,
+    model::RigHistory& rigHistory,
     const SoundSources& sources
 )
     : rig(rigController)
+    , history(rigHistory)
     , shownRevision(rigController.structureRevision())
     , input(TRANS("Input"), parameters, model::parameter_ids::inputLevel, sources.inputPeak)
     , output(TRANS("Output"), parameters, model::parameter_ids::outputLevel, sources.outputPeak)
@@ -29,14 +34,22 @@ MainView::MainView(
     , chain(rigController)
     , unitEditor(rigController) {
     chain.onSelectionChanged = [this] { showSelectedUnit(); };
-    chain.onEdited = [this] { notifyEdited(); };
-    unitEditor.onEdited = [this] { notifyEdited(); };
+    chain.onEdited = [this] { recordEdit(); };
+    unitEditor.onEdited = [this] { recordEdit(); };
+    undoButton.setButtonText(TRANS("Undo"));
+    undoButton.onClick = [this] { goTo(history.undo()); };
+    redoButton.setButtonText(TRANS("Redo"));
+    redoButton.onClick = [this] { goTo(history.redo()); };
+    setWantsKeyboardFocus(true);
+    addAndMakeVisible(undoButton);
+    addAndMakeVisible(redoButton);
     addAndMakeVisible(input);
     addAndMakeVisible(output);
     addAndMakeVisible(tuner);
     addAndMakeVisible(chain);
     addAndMakeVisible(unitEditor);
     showSelectedUnit();
+    updateHistoryButtons();
     startTimerHz(updatesPerSecond);
 }
 
@@ -55,10 +68,39 @@ void MainView::showRig() {
     chain.refresh();
 }
 
-void MainView::notifyEdited() const {
+void MainView::recordEdit() {
+    history.record(rig.snapshot());
     if (onRigEdited) {
         onRigEdited();
     }
+}
+
+void MainView::goTo(const std::optional<model::RigSnapshot>& snapshot) {
+    if (snapshot) {
+        rig.restoreSnapshot(*snapshot);
+        if (onRigEdited) {
+            onRigEdited();
+        }
+    }
+}
+
+void MainView::updateHistoryButtons() {
+    undoButton.setEnabled(history.canUndo());
+    redoButton.setEnabled(history.canRedo());
+}
+
+bool MainView::keyPressed(const juce::KeyPress& key) {
+    const auto command = juce::ModifierKeys::commandModifier;
+    const auto shift = juce::ModifierKeys::shiftModifier;
+    if (key == juce::KeyPress{'z', command, 0}) {
+        goTo(history.undo());
+        return true;
+    }
+    if (key == juce::KeyPress{'z', command | shift, 0} || key == juce::KeyPress{'y', command, 0}) {
+        goTo(history.redo());
+        return true;
+    }
+    return false;
 }
 
 void MainView::timerCallback() {
@@ -67,6 +109,7 @@ void MainView::timerCallback() {
     if (rig.structureRevision() != shownRevision) {
         showRig();
     }
+    updateHistoryButtons();
     input.updateMeter();
     output.updateMeter();
     chain.updateTiles();
@@ -78,6 +121,11 @@ void MainView::paint(juce::Graphics& graphics) {
 
 void MainView::resized() {
     auto area = getLocalBounds().reduced(margin);
+    auto toolbar = area.removeFromTop(toolbarHeight);
+    undoButton.setBounds(toolbar.removeFromLeft(toolbarButtonWidth));
+    toolbar.removeFromLeft(toolbarGap);
+    redoButton.setBounds(toolbar.removeFromLeft(toolbarButtonWidth));
+    area.removeFromTop(margin);
     auto levels = area.removeFromTop(levelsHeight);
     input.setBounds(levels.removeFromLeft(levelsWidth));
     output.setBounds(levels.removeFromRight(levelsWidth));

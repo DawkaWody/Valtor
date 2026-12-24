@@ -53,6 +53,7 @@ ValtorProcessor::ValtorProcessor()
     , inputLevelDb(*parameters.getRawParameterValue(ids::inputLevel))
     , outputLevelDb(*parameters.getRawParameterValue(ids::outputLevel)) {
     rig.restore(model::defaultRig().units);
+    history.reset(rig.snapshot());
 }
 
 void ValtorProcessor::notifyRigEdited() {
@@ -121,6 +122,7 @@ void ValtorProcessor::restore(const model::RigState& state) {
     setParameterValue(parameters, ids::inputLevel, state.inputLevelDb);
     setParameterValue(parameters, ids::outputLevel, state.outputLevelDb);
     rig.restore(state.units);
+    history.reset(rig.snapshot());
 }
 
 juce::AudioProcessorEditor* ValtorProcessor::createEditor() {

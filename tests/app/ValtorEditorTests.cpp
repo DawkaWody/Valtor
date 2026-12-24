@@ -26,11 +26,11 @@ TEST_CASE("ValtorEditor opens, resizes and draws", "[app][editor]") {
     const std::unique_ptr<juce::AudioProcessorEditor> editor{processor.createEditorAndMakeActive()};
     REQUIRE(editor != nullptr);
 
-    editor->setSize(920, 580);
+    editor->setSize(920, 620);
     const auto image = editor->createComponentSnapshot(editor->getLocalBounds());
 
     CHECK(image.getWidth() == 920);
-    CHECK(image.getHeight() == 580);
+    CHECK(image.getHeight() == 620);
     saveForReview(image, "editor");
 
     processor.editorBeingDeleted(editor.get()); // Every owner of an editor must do this.

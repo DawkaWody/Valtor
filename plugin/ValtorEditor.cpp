@@ -5,9 +5,9 @@ namespace valtor::plugin {
 namespace {
 
 constexpr int defaultWidth = 920;
-constexpr int defaultHeight = 580;
+constexpr int defaultHeight = 620;
 constexpr int minimumWidth = 640;
-constexpr int minimumHeight = 500;
+constexpr int minimumHeight = 540;
 constexpr int maximumWidth = 3840;
 constexpr int maximumHeight = 2160;
 
@@ -18,6 +18,7 @@ ValtorEditor::ValtorEditor(ValtorProcessor& valtorProcessor)
     , view(
           valtorProcessor.parameterState(),
           valtorProcessor.rigController(),
+          valtorProcessor.rigHistory(),
           {
               .inputPeak = valtorProcessor.inputMeter(),
               .outputPeak = valtorProcessor.outputMeter(),

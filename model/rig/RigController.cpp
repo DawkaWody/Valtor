@@ -146,6 +146,14 @@ float RigController::takePeak(InstanceId id) {
 
 std::vector<UnitState> RigController::state() const {
     std::vector<UnitState> result;
+    for (auto& unit : snapshot().units) {
+        result.push_back(std::move(unit.state));
+    }
+    return result;
+}
+
+RigSnapshot RigController::snapshot() const {
+    RigSnapshot result;
     for (const auto& unit : units()) {
         UnitState state{
             .unitId = std::string{unit.description->id},
@@ -156,7 +164,7 @@ std::vector<UnitState> RigController::state() const {
         for (std::size_t i = 0; i < unit.parameters.size(); ++i) {
             state.parameters.emplace(unit.description->parameters[i].id, unit.parameters[i]);
         }
-        result.push_back(std::move(state));
+        result.units.push_back({.instanceId = unit.instanceId, .state = std::move(state)});
     }
     return result;
 }
@@ -171,6 +179,27 @@ void RigController::restore(const std::vector<UnitState>& states) {
     }
     entries = std::move(restored);
     publish();
+}
+
+void RigController::restoreSnapshot(const RigSnapshot& snapshot) {
+    const std::scoped_lock lock{mutex};
+    std::vector<Entry> restored;
+    for (const auto& [id, state] : snapshot.units) {
+        if (const auto* existing = find(id); existing != nullptr && existing->file == state.file) {
+            applySettings(*existing->slot, state);
+            restored.push_back(*existing);
+        } else if (auto entry = makeEntry(state); entry.slot != nullptr) {
+            entry.instanceId = id;
+            restored.push_back(std::move(entry));
+        }
+    }
+    const bool isSameChain = std::ranges::equal(restored, entries, {}, &Entry::slot, &Entry::slot);
+    entries = std::move(restored);
+    if (isSameChain) {
+        ++revision; // Only settings changed, so the sound needs no fade.
+    } else {
+        publish();
+    }
 }
 
 RigController::Entry* RigController::find(InstanceId id) {
@@ -202,16 +231,20 @@ RigController::Entry RigController::makeEntry(const UnitState& state) {
         return entry;
     }
     ++nextInstanceId;
-    entry.slot->setBypassed(state.isBypassed);
-    for (const auto& [id, value] : state.parameters) {
-        if (const int index = parameterIndex(entry.slot->description(), id); index >= 0) {
-            entry.slot->setParameter(index, value);
-        }
-    }
+    applySettings(*entry.slot, state);
     if (currentSpec) {
         entry.slot->prepare(*currentSpec); // Starts with these settings, without a ramp.
     }
     return entry;
+}
+
+void RigController::applySettings(engine::UnitSlot& slot, const UnitState& state) {
+    slot.setBypassed(state.isBypassed);
+    for (const auto& [id, value] : state.parameters) {
+        if (const int index = parameterIndex(slot.description(), id); index >= 0) {
+            slot.setParameter(index, value);
+        }
+    }
 }
 
 void RigController::replaceSlot(Entry& entry, std::shared_ptr<engine::UnitSlot> slot) {

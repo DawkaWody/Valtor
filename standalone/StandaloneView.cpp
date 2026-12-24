@@ -11,7 +11,7 @@ constexpr int barPadding = 6;
 constexpr int soundButtonWidth = 110;
 constexpr int settingsButtonWidth = 130;
 constexpr int defaultWidth = 920;
-constexpr int defaultHeight = 620;
+constexpr int defaultHeight = 660;
 
 } // namespace
 

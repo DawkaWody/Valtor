@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/core/SignalPath.h"
+#include "model/history/RigHistory.h"
 #include "model/rig/RigController.h"
 #include "model/rig/RigState.h"
 
@@ -16,6 +17,8 @@ public:
     [[nodiscard]] juce::AudioProcessorValueTreeState& parameterState() { return parameters; }
 
     [[nodiscard]] model::RigController& rigController() { return rig; }
+
+    [[nodiscard]] model::RigHistory& rigHistory() { return history; }
 
     /// Tells the DAW that the project has unsaved changes.
     void notifyRigEdited();
@@ -71,6 +74,7 @@ private:
     const std::atomic<float>& outputLevelDb;
     engine::SignalPath signalPath;
     model::RigController rig{signalPath.rig()};
+    model::RigHistory history;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ValtorProcessor)
 };

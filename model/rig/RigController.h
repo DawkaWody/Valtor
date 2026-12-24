@@ -12,9 +12,6 @@
 
 namespace valtor::model {
 
-/// Identifies a unit in the rig for as long as it exists. Never saved.
-using InstanceId = int;
-
 /// What the interface needs to know about a unit in the rig.
 struct UnitInfo {
     InstanceId instanceId;
@@ -60,7 +57,13 @@ public:
     /// Replaces all units. Units this version doesn't know are left out.
     void restore(const std::vector<UnitState>& states);
 
-    /// Changes whenever units are added, removed, moved or replaced.
+    [[nodiscard]] RigSnapshot snapshot() const;
+
+    /// Goes back to a snapshot of this rig. Units that still exist keep their
+    /// sound, so echoes and reverb don't stop.
+    void restoreSnapshot(const RigSnapshot& snapshot);
+
+    /// Changes whenever units are added, removed, moved, replaced or restored.
     [[nodiscard]] int structureRevision() const noexcept { return revision.load(); }
 
 private:
@@ -78,6 +81,7 @@ private:
     // All of these expect the mutex to be held.
     [[nodiscard]] Entry* find(InstanceId id);
     [[nodiscard]] Entry makeEntry(const UnitState& state);
+    static void applySettings(engine::UnitSlot& slot, const UnitState& state);
     void replaceSlot(Entry& entry, std::shared_ptr<engine::UnitSlot> slot);
     void publish();
 
