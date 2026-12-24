@@ -92,6 +92,9 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 | 47 | 128 automation slots, assigned with a button on each unit | Fixed list per unit, right-click menu | As proposed in APP_STRUCTURE.md. A button is easier to find and works from the keyboard |
 | 48 | Presets don't change the input and output level | Store the levels too | Those belong to the guitar and speakers, not to the sound |
 | 49 | Two built-in presets for now, one clean and one overdriven | Six presets | The user found six too similar while there are few effects. More follow with more units |
+| 50 | Captures play with NeuralAmpModelerCore and Eigen, compiled for every 64-bit x86 processor | Compile for processors with AVX2 | The user approved the libraries. AVX2 would take about a third off the load, but the plugin would crash on processors without it |
+| 51 | Only WaveNet and LSTM captures play, without extra filters between their layers | Accept everything the library loads | ConvNet allocates memory while playing. Of captures with several sizes, the largest is used. All common captures are covered |
+| 52 | Captures with a stated loudness are matched to -24 dB | -18 dB, as in the NAM plugin | Closer to the level of Valtor's own amps. Captures that state none play as they are |
 
 ## Risks
 
