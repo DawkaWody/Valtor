@@ -48,6 +48,12 @@ add_executable(valtor_unit_tests
 target_compile_options(valtor_unit_tests PRIVATE ${VALTOR_STRICT_OPTIONS})
 target_link_libraries(valtor_unit_tests PRIVATE
     valtor_engine valtor_model Catch2::Catch2WithMain)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # Lets AllocationGuard also see memory that libraries take without using new.
+    target_link_options(valtor_unit_tests PRIVATE
+        -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=aligned_alloc,--wrap=posix_memalign)
+    target_compile_definitions(valtor_unit_tests PRIVATE VALTOR_COUNT_MALLOC)
+endif()
 catch_discover_tests(valtor_unit_tests DISCOVERY_MODE PRE_TEST)
 
 if(NOT VALTOR_BUILD_APP)
