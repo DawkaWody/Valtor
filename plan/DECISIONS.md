@@ -91,6 +91,7 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 | 46 | The current interface is a prototype, redesigned after the core functions | Polish it along the way | Chosen by the user, who finds it not yet inviting to use |
 | 47 | 128 automation slots, assigned with a button on each unit | Fixed list per unit, right-click menu | As proposed in APP_STRUCTURE.md. A button is easier to find and works from the keyboard |
 | 48 | Presets don't change the input and output level | Store the levels too | Those belong to the guitar and speakers, not to the sound |
+| 49 | Two built-in presets for now, one clean and one overdriven | Six presets | The user found six too similar while there are few effects. More follow with more units |
 
 ## Risks
 
