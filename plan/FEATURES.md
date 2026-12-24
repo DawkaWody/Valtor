@@ -159,6 +159,7 @@ Each milestone ends with something playable.
 | M4: Record and practise | Sessions, takes, reamping, looper, metronome, backing tracks, live output |
 | M5: Deep customization | Amp builder, component swapping, modulators, graph view, variations |
 | M6: Capture | In-app recording and local training of captures |
+| Redesign | A new look for the whole interface, once the core functions work. Until then the interface is a prototype |
 | 1.0 | Full content targets, curated presets, packaging and polish |
 
 ## 16. Later and out of scope
