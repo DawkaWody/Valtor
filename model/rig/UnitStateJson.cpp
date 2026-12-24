@@ -10,6 +10,7 @@ constexpr auto unitIdKey = "id";
 constexpr auto bypassedKey = "bypassed";
 constexpr auto parametersKey = "parameters";
 constexpr auto fileKey = "file";
+constexpr auto automationKey = "automation";
 
 Json toJsonObject(const UnitState& unit) {
     Json json{
@@ -19,6 +20,9 @@ Json toJsonObject(const UnitState& unit) {
     };
     if (!unit.file.empty()) {
         json[fileKey] = unit.file;
+    }
+    if (!unit.automation.empty()) {
+        json[automationKey] = unit.automation;
     }
     return json;
 }
@@ -45,6 +49,14 @@ std::optional<UnitState> readUnit(const Json& json) {
         for (const auto& [id, value] : parameters->items()) {
             if (value.is_number()) {
                 unit.parameters[id] = value.get<float>();
+            }
+        }
+    }
+    if (const auto automation = json.find(automationKey);
+        automation != json.end() && automation->is_object()) {
+        for (const auto& [id, slot] : automation->items()) {
+            if (slot.is_number_integer()) {
+                unit.automation[id] = slot.get<int>();
             }
         }
     }

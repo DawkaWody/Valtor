@@ -10,6 +10,10 @@
 
 namespace valtor::engine {
 
+/// The number of controls a DAW can move, whatever is in the rig.
+inline constexpr int numAutomationSlots = 128;
+inline constexpr int noAutomationSlot = -1;
+
 /// A unit placed in a rig, with its settings and click-free bypass.
 ///
 /// Settings may be changed from any thread while audio is running.
@@ -24,6 +28,16 @@ public:
 
     void setBypassed(bool shouldBeBypassed) noexcept;
     [[nodiscard]] bool isBypassed() const noexcept;
+
+    /// The position after the last knob stands for the on/off switch.
+    [[nodiscard]] int switchIndex() const noexcept { return static_cast<int>(parameters.size()); }
+
+    /// Lets an automation slot move a knob or the switch.
+    void setAutomationSlot(int index, int automationSlot) noexcept;
+    [[nodiscard]] int automationSlot(int index) const noexcept;
+
+    /// Audio thread. Moves whatever this slot is assigned to, from 0 to 1.
+    void applyAutomation(int automationSlot, float position) noexcept;
 
     /// The level after this unit.
     [[nodiscard]] PeakMeter& meter() noexcept { return peakMeter; }
@@ -46,6 +60,7 @@ private:
     std::unique_ptr<Unit> unit;
     std::vector<std::atomic<float>> parameters;
     std::atomic<bool> bypassed{false};
+    std::vector<std::atomic<int>> automationSlots;
     PeakMeter peakMeter;
 
     // Used only by the audio thread, or while audio is stopped.

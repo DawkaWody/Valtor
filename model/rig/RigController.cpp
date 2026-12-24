@@ -4,6 +4,7 @@
 #include "model/library/Utf8Path.h"
 
 #include <algorithm>
+#include <set>
 
 namespace valtor::model {
 
@@ -13,6 +14,11 @@ int parameterIndex(const engine::UnitDescription& description, std::string_view 
     const auto parameters = description.parameters;
     const auto match = std::ranges::find(parameters, id, &engine::ParameterDescription::id);
     return match == parameters.end() ? -1 : static_cast<int>(match - parameters.begin());
+}
+
+std::string controlId(const engine::UnitDescription& description, std::size_t index) {
+    return index < description.parameters.size() ? std::string{description.parameters[index].id}
+                                                 : UnitState::switchId;
 }
 
 } // namespace
@@ -83,6 +89,35 @@ void RigController::setBypassed(InstanceId id, bool shouldBeBypassed) {
     }
 }
 
+std::optional<int> RigController::assignAutomation(InstanceId id, int index) {
+    const std::scoped_lock lock{mutex};
+    const auto* entry = find(id);
+    if (entry == nullptr || index < 0 || index > entry->slot->switchIndex()) {
+        return std::nullopt;
+    }
+    if (const int current = entry->slot->automationSlot(index);
+        current != engine::noAutomationSlot) {
+        return current;
+    }
+    for (int slot = 0; slot < engine::numAutomationSlots; ++slot) {
+        if (!isSlotUsed(entries, slot)) {
+            entry->slot->setAutomationSlot(index, slot);
+            ++revision;
+            return slot;
+        }
+    }
+    return std::nullopt;
+}
+
+void RigController::clearAutomation(InstanceId id, int index) {
+    const std::scoped_lock lock{mutex};
+    const auto* entry = find(id);
+    if (entry != nullptr && index >= 0 && index <= entry->slot->switchIndex()) {
+        entry->slot->setAutomationSlot(index, engine::noAutomationSlot);
+        ++revision;
+    }
+}
+
 bool RigController::loadFile(InstanceId id, const std::filesystem::path& file) {
     const std::scoped_lock lock{mutex};
     auto* entry = find(id);
@@ -121,7 +156,11 @@ std::vector<UnitInfo> RigController::units() const {
             .parameters = {},
             .file = entry.file,
             .isFileMissing = entry.isFileMissing,
+            .automationSlots = {},
         };
+        for (int i = 0; i <= entry.slot->switchIndex(); ++i) {
+            info.automationSlots.push_back(entry.slot->automationSlot(i));
+        }
         for (std::size_t i = 0; i < info.description->parameters.size(); ++i) {
             info.parameters.push_back(entry.slot->parameter(static_cast<int>(i)));
         }
@@ -156,6 +195,11 @@ RigSnapshot RigController::snapshot() const {
         for (std::size_t i = 0; i < unit.parameters.size(); ++i) {
             state.parameters.emplace(unit.description->parameters[i].id, unit.parameters[i]);
         }
+        for (std::size_t i = 0; i < unit.automationSlots.size(); ++i) {
+            if (unit.automationSlots[i] != engine::noAutomationSlot) {
+                state.automation.emplace(controlId(*unit.description, i), unit.automationSlots[i]);
+            }
+        }
         result.units.push_back({.instanceId = unit.instanceId, .state = std::move(state)});
     }
     return result;
@@ -166,6 +210,7 @@ void RigController::restore(const std::vector<UnitState>& states) {
     std::vector<Entry> restored;
     for (const auto& state : states) {
         if (auto entry = makeEntry(state); entry.slot != nullptr) {
+            restoreAutomation(*entry.slot, state, restored);
             restored.push_back(std::move(entry));
         }
     }
@@ -179,9 +224,11 @@ void RigController::restoreSnapshot(const RigSnapshot& snapshot) {
     for (const auto& [id, state] : snapshot.units) {
         if (const auto* existing = find(id); existing != nullptr && existing->file == state.file) {
             applySettings(*existing->slot, state);
+            restoreAutomation(*existing->slot, state, restored);
             restored.push_back(*existing);
         } else if (auto entry = makeEntry(state); entry.slot != nullptr) {
             entry.instanceId = id;
+            restoreAutomation(*entry.slot, state, restored);
             restored.push_back(std::move(entry));
         }
     }
@@ -239,11 +286,41 @@ void RigController::applySettings(engine::UnitSlot& slot, const UnitState& state
     }
 }
 
+bool RigController::isSlotUsed(const std::vector<Entry>& units, int automationSlot) {
+    return std::ranges::any_of(units, [automationSlot](const Entry& entry) {
+        for (int i = 0; i <= entry.slot->switchIndex(); ++i) {
+            if (entry.slot->automationSlot(i) == automationSlot) {
+                return true;
+            }
+        }
+        return false;
+    });
+}
+
+void RigController::restoreAutomation(
+    engine::UnitSlot& slot, const UnitState& state, const std::vector<Entry>& others
+) {
+    std::set<int> used;
+    for (int i = 0; i <= slot.switchIndex(); ++i) {
+        const auto id = controlId(slot.description(), static_cast<std::size_t>(i));
+        const auto saved = state.automation.find(id);
+        const int wanted =
+            saved == state.automation.end() ? engine::noAutomationSlot : saved->second;
+        // A damaged file could give one slot to several knobs.
+        const bool isUsable = wanted >= 0 && wanted < engine::numAutomationSlots &&
+                              !isSlotUsed(others, wanted) && used.insert(wanted).second;
+        slot.setAutomationSlot(i, isUsable ? wanted : engine::noAutomationSlot);
+    }
+}
+
 void RigController::replaceSlot(Entry& entry, std::shared_ptr<engine::UnitSlot> slot) {
     slot->setBypassed(entry.slot->isBypassed());
     for (std::size_t i = 0; i < slot->description().parameters.size(); ++i) {
         const auto index = static_cast<int>(i);
         slot->setParameter(index, entry.slot->parameter(index));
+    }
+    for (int i = 0; i <= slot->switchIndex(); ++i) {
+        slot->setAutomationSlot(i, entry.slot->automationSlot(i));
     }
     if (currentSpec) {
         slot->prepare(*currentSpec);

@@ -11,7 +11,7 @@ using namespace valtor;
 TEST_CASE("UnitEditor can show every unit at the smallest size", "[app][units]") {
     engine::RigPlayer player;
     model::RigController rig{player};
-    ui::UnitEditor editor{rig};
+    ui::UnitEditor editor{rig, nullptr};
     editor.setSize(616, 230);
 
     for (const auto* description : engine::allUnitDescriptions()) {

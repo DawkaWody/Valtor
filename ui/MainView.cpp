@@ -21,20 +21,18 @@ constexpr int updatesPerSecond = 30;
 
 MainView::MainView(
     juce::AudioProcessorValueTreeState& parameters,
-    model::RigController& rigController,
-    model::RigHistory& rigHistory,
-    const SoundSources& sources,
-    const std::filesystem::path& libraryFolder
+    const EditingServices& editing,
+    const SoundSources& sources
 )
-    : rig(rigController)
-    , history(rigHistory)
-    , shownRevision(rigController.structureRevision())
+    : rig(editing.rig)
+    , history(editing.history)
+    , shownRevision(editing.rig.structureRevision())
     , input(TRANS("Input"), parameters, model::parameter_ids::inputLevel, sources.inputPeak)
     , output(TRANS("Output"), parameters, model::parameter_ids::outputLevel, sources.outputPeak)
     , tuner(sources.tuner)
-    , chain(rigController)
-    , unitEditor(rigController)
-    , browser(rigController, libraryFolder) {
+    , chain(editing.rig)
+    , unitEditor(editing.rig, editing.automation)
+    , browser(editing.rig, editing.libraryFolder) {
     chain.onSelectionChanged = [this] {
         showSelectedUnit();
         // A loaded preset also changes the selection, but the user may want to
@@ -86,6 +84,14 @@ void MainView::showSelectedUnit() {
         }
     }
     unitEditor.show(std::nullopt);
+}
+
+void MainView::updateSelectedUnit() {
+    for (const auto& unit : rig.units()) {
+        if (unit.instanceId == chain.selectedUnit()) {
+            unitEditor.updateValues(unit);
+        }
+    }
 }
 
 void MainView::showRig() {
@@ -145,6 +151,7 @@ void MainView::timerCallback() {
     input.updateMeter();
     output.updateMeter();
     chain.updateTiles();
+    updateSelectedUnit();
 }
 
 void MainView::paint(juce::Graphics& graphics) {

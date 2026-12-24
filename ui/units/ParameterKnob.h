@@ -14,10 +14,19 @@ public:
     ParameterKnob(const engine::ParameterDescription& description, juce::Colour colour);
 
     void setValue(float value);
+
+    [[nodiscard]] bool isBeingDragged() const { return slider.isMouseButtonDown(); }
+
+    /// Shows which slot a DAW moves the knob with. Negative means none.
+    void setAutomationSlot(int slot);
+
     [[nodiscard]] float value() const;
 
     void resized() override;
 
+    // These come in this order, with at least one change between start and end
+    // unless the knob was only clicked.
+    std::function<void()> onEditStarted;
     std::function<void(float)> onValueChange;
     std::function<void()> onEditFinished;
 

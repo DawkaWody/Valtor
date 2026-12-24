@@ -17,6 +17,16 @@
 
 namespace valtor::ui {
 
+/// What the main screen edits.
+struct EditingServices {
+    model::RigController& rig;
+    model::RigHistory& history;
+    /// Nothing outside a DAW.
+    AutomationHost* automation;
+    /// Holds the user's presets and favourites.
+    std::filesystem::path libraryFolder;
+};
+
 /// What the main screen shows of the running sound.
 struct SoundSources {
     engine::PeakMeter& inputPeak;
@@ -30,10 +40,8 @@ class MainView final : public juce::Component, private juce::Timer {
 public:
     MainView(
         juce::AudioProcessorValueTreeState& parameters,
-        model::RigController& rigController,
-        model::RigHistory& rigHistory,
-        const SoundSources& sources,
-        const std::filesystem::path& libraryFolder
+        const EditingServices& editing,
+        const SoundSources& sources
     );
 
     void paint(juce::Graphics& graphics) override;
@@ -54,6 +62,7 @@ private:
     void timerCallback() override;
     void showRig();
     void showSelectedUnit();
+    void updateSelectedUnit();
     void recordEdit();
     void goTo(const std::optional<model::RigSnapshot>& snapshot);
     void updateHistoryButtons();

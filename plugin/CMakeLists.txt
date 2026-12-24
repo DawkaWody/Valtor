@@ -1,5 +1,7 @@
 # The processor and editor, shared by the plugin, the standalone app and tests.
 valtor_add_library(valtor_plugin_core
+    AutomationParameter.cpp
+    HostAutomation.cpp
     UserDataFolder.cpp
     ValtorEditor.cpp
     ValtorProcessor.cpp)

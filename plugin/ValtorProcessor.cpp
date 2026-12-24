@@ -27,10 +27,14 @@ makeLevelParameter(const char* id, const juce::String& name) {
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout makeParameterLayout() {
-    return {
+    juce::AudioProcessorValueTreeState::ParameterLayout layout{
         makeLevelParameter(ids::inputLevel, "Input level"),
         makeLevelParameter(ids::outputLevel, "Output level"),
     };
+    for (int slot = 0; slot < engine::numAutomationSlots; ++slot) {
+        layout.add(std::make_unique<AutomationParameter>(slot));
+    }
+    return layout;
 }
 
 void setParameterValue(
@@ -51,13 +55,33 @@ ValtorProcessor::ValtorProcessor()
       )
     , parameters(*this, nullptr, "parameters", makeParameterLayout())
     , inputLevelDb(*parameters.getRawParameterValue(ids::inputLevel))
-    , outputLevelDb(*parameters.getRawParameterValue(ids::outputLevel)) {
+    , outputLevelDb(*parameters.getRawParameterValue(ids::outputLevel))
+    , automation(automationSlots(), rig) {
     rig.restore(model::defaultRig().units);
     history.reset(rig.snapshot());
 }
 
+HostAutomation::Slots ValtorProcessor::automationSlots() const {
+    HostAutomation::Slots slots{};
+    for (int i = 0; i < engine::numAutomationSlots; ++i) {
+        auto* parameter = parameters.getParameter(AutomationParameter::idFor(i));
+        slots.at(static_cast<std::size_t>(i)) = dynamic_cast<AutomationParameter*>(parameter);
+        jassert(slots.at(static_cast<std::size_t>(i)) != nullptr);
+    }
+    return slots;
+}
+
+ui::AutomationHost* ValtorProcessor::automationHost() {
+    return wrapperType == wrapperType_Undefined ? nullptr : &automation;
+}
+
 void ValtorProcessor::notifyRigEdited() {
-    updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
+    const bool haveNamesChanged = automation.followRig();
+    updateHostDisplay(
+        ChangeDetails{}.withNonParameterStateChanged(true).withParameterInfoChanged(
+            haveNamesChanged
+        )
+    );
 }
 
 void ValtorProcessor::prepareToPlay(double sampleRate, int maximumBlockSize) {
@@ -75,6 +99,7 @@ void ValtorProcessor::prepareToPlay(double sampleRate, int maximumBlockSize) {
 void ValtorProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& /*midi*/) {
     const juce::ScopedNoDenormals noDenormals;
     applyParameters();
+    automation.applyTo(signalPath.rig());
     const engine::AudioBlock block{
         buffer.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples()
     };
@@ -123,6 +148,9 @@ void ValtorProcessor::restore(const model::RigState& state) {
     setParameterValue(parameters, ids::outputLevel, state.outputLevelDb);
     rig.restore(state.units);
     history.reset(rig.snapshot());
+    if (automation.followRig()) {
+        updateHostDisplay(ChangeDetails{}.withParameterInfoChanged(true));
+    }
 }
 
 juce::AudioProcessorEditor* ValtorProcessor::createEditor() {

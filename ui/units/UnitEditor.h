@@ -1,6 +1,7 @@
 #pragma once
 
 #include "model/rig/RigController.h"
+#include "ui/units/AutomationHost.h"
 #include "ui/units/ParameterKnob.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -15,10 +16,18 @@ namespace valtor::ui {
 /// Shows one unit large, with every knob and a description of its sound.
 class UnitEditor final : public juce::Component {
 public:
-    explicit UnitEditor(model::RigController& rigController);
+    /// Without a DAW there is no automation host.
+    UnitEditor(model::RigController& rigController, AutomationHost* automationHost);
 
     /// Shows this unit, or an invitation to add one if there is none.
     void show(const std::optional<model::UnitInfo>& unit);
+
+    /// Follows changes made elsewhere, such as by the DAW.
+    void updateValues(const model::UnitInfo& unit);
+
+    /// Assigns a knob, or the switch after the last knob, to a free automation
+    /// slot, or frees its slot.
+    void toggleAutomation(int index);
 
     void paint(juce::Graphics& graphics) override;
     void resized() override;
@@ -29,6 +38,7 @@ public:
 
 private:
     void addKnob(const model::UnitInfo& unit, int index);
+    void showAutomationMenu();
     void showFile(const model::UnitInfo& unit);
     void chooseFile();
     void loadFile(const juce::File& file);
@@ -36,6 +46,7 @@ private:
     void notifyEdited() const;
 
     model::RigController& rig;
+    AutomationHost* automation;
     std::optional<model::InstanceId> shownUnit;
     juce::Colour colour;
 
@@ -44,6 +55,7 @@ private:
     juce::Label circuitHint;
     juce::ToggleButton onButton;
     juce::TextButton removeButton;
+    juce::TextButton automateButton;
     std::vector<std::unique_ptr<ParameterKnob>> knobs;
 
     juce::Label fileLabel;

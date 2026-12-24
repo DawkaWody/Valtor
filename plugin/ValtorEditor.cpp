@@ -19,16 +19,19 @@ ValtorEditor::ValtorEditor(ValtorProcessor& valtorProcessor)
     : AudioProcessorEditor(valtorProcessor)
     , view(
           valtorProcessor.parameterState(),
-          valtorProcessor.rigController(),
-          valtorProcessor.rigHistory(),
+          {
+              .rig = valtorProcessor.rigController(),
+              .history = valtorProcessor.rigHistory(),
+              .automation = valtorProcessor.automationHost(),
+              .libraryFolder = userDataFolder(),
+          },
           {
               .inputPeak = valtorProcessor.inputMeter(),
               .outputPeak = valtorProcessor.outputMeter(),
-              .tuner =
-                  {.samples = valtorProcessor.inputTap(),
-                   .sampleRate = [&valtorProcessor] { return valtorProcessor.getSampleRate(); }},
-          },
-          userDataFolder()
+              .tuner = {.samples = valtorProcessor.inputTap(), .sampleRate = [&valtorProcessor] {
+                            return valtorProcessor.getSampleRate();
+                        }},
+          }
       ) {
     setLookAndFeel(&lookAndFeel);
     view.onRigEdited = [&valtorProcessor] { valtorProcessor.notifyRigEdited(); };

@@ -4,6 +4,7 @@ include(Catch)
 add_executable(valtor_unit_tests
     support/AllocationGuard.cpp
     unit/engine/BiquadTests.cpp
+    unit/engine/ParameterPositionTests.cpp
     unit/engine/ConvolverTests.cpp
     unit/engine/DecibelsTests.cpp
     unit/engine/DelayLineTests.cpp
@@ -32,6 +33,7 @@ add_executable(valtor_unit_tests
     unit/engine/UnitContractTests.cpp
     unit/engine/UnitSlotTests.cpp
     unit/engine/WavReaderTests.cpp
+    unit/model/AutomationTests.cpp
     unit/model/BrowserItemTests.cpp
     unit/model/DefaultRigTests.cpp
     unit/model/FavouritesTests.cpp
@@ -55,6 +57,7 @@ endif()
 # Tests of the plugin processor and interface, which need JUCE.
 juce_add_console_app(valtor_app_tests)
 valtor_add_strict_sources(valtor_app_tests
+    app/AutomationTests.cpp
     app/BrowserViewTests.cpp
     app/ChainStripTests.cpp
     ../standalone/SettingsFile.cpp

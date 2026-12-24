@@ -4,6 +4,7 @@
 #include "model/history/RigHistory.h"
 #include "model/rig/RigController.h"
 #include "model/rig/RigState.h"
+#include "plugin/HostAutomation.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -20,7 +21,10 @@ public:
 
     [[nodiscard]] model::RigHistory& rigHistory() { return history; }
 
-    /// Tells the DAW that the project has unsaved changes.
+    /// Nothing outside a DAW, where automation would have no use.
+    [[nodiscard]] ui::AutomationHost* automationHost();
+
+    /// Tells the DAW about a change to the rig.
     void notifyRigEdited();
 
     [[nodiscard]] engine::PeakMeter& inputMeter() { return signalPath.inputMeter(); }
@@ -68,6 +72,7 @@ private:
     void applyParameters() noexcept;
     [[nodiscard]] model::RigState currentState() const;
     void restore(const model::RigState& state);
+    [[nodiscard]] HostAutomation::Slots automationSlots() const;
 
     juce::AudioProcessorValueTreeState parameters;
     const std::atomic<float>& inputLevelDb;
@@ -75,6 +80,7 @@ private:
     engine::SignalPath signalPath;
     model::RigController rig{signalPath.rig()};
     model::RigHistory history;
+    HostAutomation automation;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ValtorProcessor)
 };

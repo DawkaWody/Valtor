@@ -20,6 +20,8 @@ struct UnitInfo {
     std::vector<float> parameters;
     std::string file;
     bool isFileMissing;
+    /// One for each knob and a last one for the on/off switch.
+    std::vector<int> automationSlots;
 };
 
 /// Edits the rig. Safe to call from any thread except the audio thread.
@@ -40,6 +42,11 @@ public:
 
     void setParameter(InstanceId id, int index, float value);
     void setBypassed(InstanceId id, bool shouldBeBypassed);
+
+    /// Gives a knob, or the switch after the last knob, the first free
+    /// automation slot. Returns nothing if all are taken.
+    std::optional<int> assignAutomation(InstanceId id, int index);
+    void clearAutomation(InstanceId id, int index);
 
     /// Returns false and keeps the current sound if the file can't be used.
     [[nodiscard]] bool loadFile(InstanceId id, const std::filesystem::path& file);
@@ -81,7 +88,11 @@ private:
     // All of these expect the mutex to be held.
     [[nodiscard]] Entry* find(InstanceId id);
     [[nodiscard]] Entry makeEntry(const UnitState& state);
+    [[nodiscard]] static bool isSlotUsed(const std::vector<Entry>& units, int automationSlot);
     static void applySettings(engine::UnitSlot& slot, const UnitState& state);
+    static void restoreAutomation(
+        engine::UnitSlot& slot, const UnitState& state, const std::vector<Entry>& others
+    );
     void replaceSlot(Entry& entry, std::shared_ptr<engine::UnitSlot> slot);
     void publish();
 

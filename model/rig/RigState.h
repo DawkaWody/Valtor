@@ -10,11 +10,16 @@ namespace valtor::model {
 
 /// The saved settings of one unit.
 struct UnitState {
+    /// The id of the on/off switch. No knob can have it.
+    static constexpr auto switchId = "$on";
+
     std::string unitId;
     bool isBypassed = false;
     std::map<std::string, float, std::less<>> parameters;
     /// The loaded file in UTF-8, or empty for the built-in sound.
     std::string file;
+    /// The DAW automation slot of each assigned knob, or of the switch, by id.
+    std::map<std::string, int, std::less<>> automation{};
 
     bool operator==(const UnitState&) const = default;
 };

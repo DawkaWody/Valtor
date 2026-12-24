@@ -1,5 +1,6 @@
 #include "ui/units/ParameterKnob.h"
 
+#include "engine/core/ParameterPosition.h"
 #include "ui/units/CategoryStyle.h"
 
 #include <cmath>
@@ -13,19 +14,14 @@ constexpr int valueWidth = 90;
 constexpr int valueHeight = 22;
 
 juce::NormalisableRange<double> rangeFor(const engine::ParameterDescription& description) {
-    const double minimum = description.minimum;
-    const double maximum = description.maximum;
-    if (description.scale == engine::ParameterScale::linear) {
-        return {minimum, maximum};
-    }
     return {
-        minimum,
-        maximum,
-        [](double start, double end, double position) {
-            return start * std::pow(end / start, position);
+        description.minimum,
+        description.maximum,
+        [&description](double, double, double position) {
+            return engine::valueAtPosition(description, static_cast<float>(position));
         },
-        [](double start, double end, double value) {
-            return std::log(value / start) / std::log(end / start);
+        [&description](double, double, double value) {
+            return engine::positionOfValue(description, static_cast<float>(value));
         },
     };
 }
@@ -60,11 +56,21 @@ ParameterKnob::ParameterKnob(const engine::ParameterDescription& description, ju
     slider.setDoubleClickReturnValue(true, description.defaultValue);
     slider.updateText();
     slider.onValueChange = [this] {
+        // A typed, scrolled or reset value comes without a drag around it.
+        const bool isDragged = slider.isMouseButtonDown();
+        if (!isDragged && onEditStarted) {
+            onEditStarted();
+        }
         if (onValueChange) {
             onValueChange(value());
         }
-        if (!slider.isMouseButtonDown() && onEditFinished) {
-            onEditFinished(); // Typed, scrolled or reset, so there is no drag to end.
+        if (!isDragged && onEditFinished) {
+            onEditFinished();
+        }
+    };
+    slider.onDragStart = [this] {
+        if (onEditStarted) {
+            onEditStarted();
         }
     };
     slider.onDragEnd = [this] {
@@ -75,6 +81,13 @@ ParameterKnob::ParameterKnob(const engine::ParameterDescription& description, ju
 
     addAndMakeVisible(label);
     addAndMakeVisible(slider);
+}
+
+void ParameterKnob::setAutomationSlot(int slot) {
+    const auto name = slider.getTitle();
+    label.setText(
+        slot < 0 ? name : name + " [" + juce::String{slot + 1} + "]", juce::dontSendNotification
+    );
 }
 
 void ParameterKnob::setValue(float value) {

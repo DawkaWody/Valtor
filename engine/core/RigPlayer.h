@@ -3,6 +3,7 @@
 #include "engine/core/UnitSlot.h"
 #include "engine/dsp/SmoothedValue.h"
 
+#include <array>
 #include <atomic>
 #include <memory>
 #include <vector>
@@ -35,6 +36,10 @@ public:
     /// Audio thread. Reads mono sound from the first channel and fills them all.
     void process(AudioBlock block) noexcept;
 
+    /// Audio thread. Tells the rig where the DAW has put an automation slot,
+    /// from 0 to 1. Only changes have an effect, so knobs can also be turned by hand.
+    void setAutomation(int automationSlot, float position) noexcept;
+
     /// Total delay of the latest chain.
     [[nodiscard]] int latencySamples() const noexcept;
 
@@ -54,6 +59,8 @@ private:
 
     SmoothedValue fade{1.0F, fadeSeconds};
     std::atomic<int> latency{0};
+    /// Used only by the audio thread. Not a number means nothing was sent yet.
+    std::array<float, numAutomationSlots> automation;
 };
 
 } // namespace valtor::engine
