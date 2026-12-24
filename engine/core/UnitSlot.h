@@ -74,6 +74,9 @@ public:
     /// Never call this while audio is running through the slot.
     void prepare(const ProcessSpec& spec);
 
+    /// Audio thread. Call it before every block.
+    void setQuality(Quality quality) noexcept { unit->setQuality(quality); }
+
     /// Audio thread.
     void process(AudioBlock block) noexcept;
 

@@ -43,6 +43,10 @@ public:
     /// changes have an effect, so scenes can also be selected by hand.
     void setScene(int scene) noexcept;
 
+    /// Audio thread. Chooses the quality of every unit, now and in later chains.
+    /// Units change over without a click, and the delay stays the same.
+    void setQuality(Quality newQuality) noexcept { quality = newQuality; }
+
     /// Total delay of the latest chain.
     [[nodiscard]] int latencySamples() const noexcept;
 
@@ -63,7 +67,8 @@ private:
     std::atomic<int> latency{0};
     /// Used only by the audio thread. Not a number means nothing was sent yet.
     std::array<float, numAutomationSlots> automation;
-    int lastScene = -1; // The same, and negative means nothing was sent yet.
+    int lastScene = -1;                // The same, and negative means nothing was sent yet.
+    Quality quality = Quality::normal; // Also used only by the audio thread.
 };
 
 } // namespace valtor::engine

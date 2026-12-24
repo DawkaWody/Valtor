@@ -107,6 +107,32 @@ TEST_CASE("RigPlayer frees no memory on the audio thread", "[engine][core][realt
     CHECK(observer.expired());
 }
 
+TEST_CASE("RigPlayer sets the quality of units in later chains too", "[engine][core]") {
+    const auto makeUnit = [](const TestUnit*& observer) {
+        auto unit = std::make_unique<TestUnit>();
+        observer = unit.get();
+        auto slot = std::make_shared<UnitSlot>(std::move(unit));
+        slot->prepare(spec);
+        return slot;
+    };
+    const TestUnit* first = nullptr;
+    const TestUnit* second = nullptr;
+    RigPlayer player;
+    const auto firstSlot = makeUnit(first);
+    player.setChain({firstSlot}, spec);
+    player.prepare(sampleRate);
+
+    player.setQuality(Quality::high);
+    playBlock(player);
+    CHECK(first->quality == Quality::high);
+
+    player.setChain({firstSlot, makeUnit(second)}, spec);
+    for (int i = 0; i < 20; ++i) {
+        playBlock(player);
+    }
+    CHECK(second->quality == Quality::high);
+}
+
 TEST_CASE("RigPlayer survives edits while audio runs on another thread", "[engine][core]") {
     RigPlayer player;
     player.prepare(sampleRate);
