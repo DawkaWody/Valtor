@@ -33,7 +33,12 @@ add_executable(valtor_unit_tests
     unit/engine/UnitSlotTests.cpp
     unit/engine/WavReaderTests.cpp
     unit/model/DefaultRigTests.cpp
+    unit/model/FavouritesTests.cpp
+    unit/model/PresetLibraryTests.cpp
+    unit/model/PresetLoudnessTests.cpp
+    unit/model/PresetTests.cpp
     unit/model/RigControllerTests.cpp
+    unit/model/TextFileTests.cpp
     unit/model/RigHistoryTests.cpp
     unit/model/RigStateTests.cpp
     unit/support/AllocationGuardTests.cpp)

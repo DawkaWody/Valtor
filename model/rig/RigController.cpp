@@ -1,21 +1,13 @@
 #include "model/rig/RigController.h"
 
 #include "engine/units/UnitRegistry.h"
+#include "model/library/Utf8Path.h"
 
 #include <algorithm>
 
 namespace valtor::model {
 
 namespace {
-
-std::filesystem::path pathFromUtf8(const std::string& text) {
-    return std::u8string{text.begin(), text.end()};
-}
-
-std::string toUtf8(const std::filesystem::path& path) {
-    const auto text = path.u8string();
-    return {text.begin(), text.end()};
-}
 
 int parameterIndex(const engine::UnitDescription& description, std::string_view id) {
     const auto parameters = description.parameters;
