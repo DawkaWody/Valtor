@@ -12,6 +12,7 @@ Related: [FEATURES.md](FEATURES.md), [DECISIONS.md](DECISIONS.md), [APP_STRUCTUR
 | Framework | JUCE 9 (9.0.7 ✓) | AGPLv3 ✓ |
 | Interface | JUCE components with custom drawing | AGPLv3 ✓ |
 | Neural captures, playback | NeuralAmpModelerCore (0.6.2 ✓) | MIT ✓ |
+| Matrix calculations of NAM Core | Eigen (5.0.1 ✓) | MPL-2.0 ✓ |
 | Neural captures, training | neural-amp-modeler (0.13.0 ✓), Python and PyTorch, optional add-on | MIT ✓ |
 | Circuit simulation | chowdsp_wdf **(proposed)** | BSD-3-Clause ✓ |
 | Speed and pitch of backing tracks | Signalsmith Stretch **(proposed)** | MIT ✓ |
@@ -82,7 +83,9 @@ Target: under 10 ms from note to sound in normal mode. Estimate at 48 kHz:
 
 ## 6. Neural captures
 
-- **Playback:** NAM Core, built into the engine
+- **Playback:** NAM Core, built into the engine. Files are checked and their layout is written anew before the library sees it, because it reads past the end of damaged ones
+- Captures play at the rate they were trained at. At other rates, the conversion adds 1.4 ms at 44.1 kHz and 0.7 ms at 96 kHz. At 48 kHz, the usual rate of captures, nothing is added
+- Load on one core of an Intel i5-4690K (2014) at 48 kHz: about 18% for a standard capture and 10% for a full A2 one, for each channel
 - **Training:** a separate add-on that the app starts, monitors and can cancel
 - Training runs as its own low-priority process, so a crash or heavy load does not stop the app's audio
 - Works on the CPU; a GPU is used when PyTorch supports it

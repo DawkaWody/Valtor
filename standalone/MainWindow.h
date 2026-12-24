@@ -10,6 +10,9 @@ public:
 
     void closeButtonPressed() override;
 
+    /// Keys work at once, before anything inside the window was clicked.
+    bool keyPressed(const juce::KeyPress& key) override;
+
 private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainWindow)
 };

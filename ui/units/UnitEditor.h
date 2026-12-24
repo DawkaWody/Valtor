@@ -2,6 +2,8 @@
 
 #include "model/rig/RigController.h"
 #include "ui/units/AutomationHost.h"
+#include "ui/units/MicrophonePanel.h"
+#include "ui/units/ParameterEdits.h"
 #include "ui/units/ParameterKnob.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -29,6 +31,9 @@ public:
     /// slot, or frees its slot.
     void toggleAutomation(int index);
 
+    /// Lets the shown unit play a file, or says why it can't.
+    void loadFile(const juce::File& file);
+
     void paint(juce::Graphics& graphics) override;
     void resized() override;
 
@@ -37,11 +42,18 @@ public:
     std::function<void()> onEdited;
 
 private:
-    void addKnob(const model::UnitInfo& unit, int index);
+    struct Knob {
+        int index;
+        std::unique_ptr<ParameterKnob> component;
+    };
+
+    void showControls(const model::UnitInfo& unit);
+    [[nodiscard]] static bool isUsed(const model::UnitInfo& unit, int index);
+    void addKnob(const ParameterEdits& edits, const model::UnitInfo& unit, int index);
     void showAutomationMenu();
     void showFile(const model::UnitInfo& unit);
+    void showFileMessage(const juce::String& text, const juce::String& hint, bool isWarning);
     void chooseFile();
-    void loadFile(const juce::File& file);
     void layOutKnobs(juce::Rectangle<int> area);
     void notifyEdited() const;
 
@@ -49,6 +61,7 @@ private:
     AutomationHost* automation;
     std::optional<model::InstanceId> shownUnit;
     juce::Colour colour;
+    engine::FileKind fileKind = engine::FileKind::none;
 
     juce::Label name;
     juce::Label soundHint;
@@ -56,7 +69,9 @@ private:
     juce::ToggleButton onButton;
     juce::TextButton removeButton;
     juce::TextButton automateButton;
-    std::vector<std::unique_ptr<ParameterKnob>> knobs;
+    std::vector<Knob> knobs;
+    /// Replaces the knobs of a cabinet with movable microphones.
+    std::unique_ptr<MicrophonePanel> microphonePanel;
 
     juce::Label fileLabel;
     juce::TextButton loadButton;

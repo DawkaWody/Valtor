@@ -1,12 +1,60 @@
 #include "engine/units/UnitRegistry.h"
+#include "tests/support/CaptureBuilder.h"
+#include "tests/support/TemporaryFolder.h"
 #include "ui/units/ParameterKnob.h"
 #include "ui/units/UnitEditor.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <algorithm>
+#include <iterator>
+#include <vector>
+
 using Catch::Matchers::WithinRel;
 using namespace valtor;
+using valtor::tests::CaptureBuilder;
+
+namespace {
+
+juce::File juceFile(const std::filesystem::path& path) {
+    const auto text = path.u8string();
+    return juce::File{juce::String::fromUTF8(
+        reinterpret_cast<const char*>(text.data()), static_cast<int>(text.size())
+    )}; // JUCE takes UTF-8 as char.
+}
+
+bool showsText(const juce::Component& component, const juce::String& text) {
+    for (const auto* child : component.getChildren()) {
+        const auto* const label = dynamic_cast<const juce::Label*>(child);
+        if (label != nullptr && label->isVisible() && label->getText().contains(text)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+namespace {
+
+/// All knobs the user can see now, also inside panels.
+std::vector<ui::ParameterKnob*> visibleKnobs(const juce::Component& parent) {
+    std::vector<ui::ParameterKnob*> knobs;
+    for (auto* child : parent.getChildren()) {
+        if (!child->isVisible()) {
+            continue;
+        }
+        if (auto* knob = dynamic_cast<ui::ParameterKnob*>(child)) {
+            knobs.push_back(knob);
+        } else {
+            std::ranges::copy(visibleKnobs(*child), std::back_inserter(knobs));
+        }
+    }
+    return knobs;
+}
+
+} // namespace
 
 TEST_CASE("UnitEditor can show every unit at the smallest size", "[app][units]") {
     engine::RigPlayer player;
@@ -20,16 +68,44 @@ TEST_CASE("UnitEditor can show every unit at the smallest size", "[app][units]")
         REQUIRE(id.has_value());
         editor.show(rig.units().front());
 
-        int knobs = 0;
-        for (const auto* child : editor.getChildren()) {
-            if (dynamic_cast<const ui::ParameterKnob*>(child) != nullptr) {
-                ++knobs;
-                CHECK(editor.getLocalBounds().contains(child->getBounds()));
-                CHECK(child->getHeight() >= 60);
-            }
+        const auto knobs = visibleKnobs(editor);
+        for (const auto* knob : knobs) {
+            const auto bounds = editor.getLocalArea(knob->getParentComponent(), knob->getBounds());
+            CHECK(editor.getLocalBounds().contains(bounds));
+            CHECK(knob->getHeight() >= 60);
         }
-        CHECK(knobs == static_cast<int>(description->parameters.size()));
+        // Movable microphones have a panel with its own tests.
+        if (!ui::MicrophonePanel::canShow(rig.units().front())) {
+            CHECK(knobs.size() == description->parameters.size());
+        }
     }
+}
+
+TEST_CASE("UnitEditor explains what a capture needs", "[app][units]") {
+    const tests::TemporaryFolder folder;
+    auto fullAmp = CaptureBuilder::identity();
+    fullAmp["metadata"] = {{"gear_type", "amp_cab"}};
+    auto unplayable = CaptureBuilder::identity();
+    unplayable["architecture"] = "ConvNet";
+    engine::RigPlayer player;
+    model::RigController rig{player};
+    ui::UnitEditor editor{rig, nullptr};
+    editor.setSize(616, 230);
+    REQUIRE(rig.addUnit("amp.neuralCapture", 0).has_value());
+
+    editor.show(rig.units().front());
+    CHECK(showsText(editor, "No capture loaded"));
+    CHECK(showsText(editor, "Load a capture file"));
+
+    editor.loadFile(juceFile(CaptureBuilder::write(fullAmp, folder.path(), "full.nam")));
+    editor.show(rig.units().front());
+    CHECK(showsText(editor, "full.nam"));
+    CHECK(showsText(editor, "Switch the cabinet off"));
+
+    editor.loadFile(juceFile(CaptureBuilder::write(unplayable, folder.path(), "other.nam")));
+    CHECK(showsText(editor, "This file can't be used: other.nam"));
+    CHECK(showsText(editor, "can't play this type of capture"));
+    CHECK(juce::String{rig.units().front().file}.endsWith("full.nam"));
 }
 
 TEST_CASE("ParameterKnob keeps values on a logarithmic scale", "[app][units]") {

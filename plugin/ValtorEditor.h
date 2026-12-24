@@ -16,6 +16,9 @@ public:
 
     void resized() override;
 
+    /// Lets the window pass on keys that were pressed outside this editor.
+    bool keyPressed(const juce::KeyPress& key) override;
+
 private:
     ui::ValtorLookAndFeel lookAndFeel;
     ui::MainView view;

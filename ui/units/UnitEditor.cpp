@@ -1,8 +1,11 @@
 #include "ui/units/UnitEditor.h"
 
-#include "engine/core/ParameterPosition.h"
+#include "engine/cab/MicrophoneParameters.h"
 #include "ui/theme/Colours.h"
 #include "ui/units/CategoryStyle.h"
+#include "ui/units/FileTexts.h"
+
+#include <utility>
 
 namespace valtor::ui {
 
@@ -11,11 +14,12 @@ namespace {
 constexpr int padding = 16;
 constexpr int titleHeight = 32;
 constexpr int hintHeight = 20;
-constexpr int buttonWidth = 90;
+constexpr int buttonWidth = 100;
 constexpr int buttonGap = 8;
 constexpr int automateButtonWidth = 110;
 constexpr int fileRowHeight = 30;
 constexpr int fileButtonWidth = 130;
+constexpr int panelGap = 6;
 constexpr int knobWidth = 104;
 constexpr int knobHeight = 128;
 constexpr float titleFontSize = 22.0F;
@@ -50,9 +54,7 @@ UnitEditor::UnitEditor(model::RigController& rigController, AutomationHost* auto
     automateButton.setButtonText(TRANS("Automate..."));
     automateButton.setTooltip(TRANS("Choose what your DAW can move"));
     automateButton.onClick = [this] { showAutomationMenu(); };
-    loadButton.setButtonText(TRANS("Load IR file..."));
     loadButton.onClick = [this] { chooseFile(); };
-    builtInButton.setButtonText(TRANS("Use built-in"));
     builtInButton.onClick = [this] {
         if (shownUnit) {
             rig.clearFile(*shownUnit);
@@ -77,13 +79,22 @@ UnitEditor::UnitEditor(model::RigController& rigController, AutomationHost* auto
 }
 
 void UnitEditor::show(const std::optional<model::UnitInfo>& unit) {
-    shownUnit = unit ? std::optional{unit->instanceId} : std::nullopt;
+    const auto previousUnit =
+        std::exchange(shownUnit, unit ? std::optional{unit->instanceId} : std::nullopt);
+    const auto previousPage =
+        microphonePanel ? microphonePanel->page() : MicrophonePanel::Page::microphone1;
     knobs.clear();
+    microphonePanel.reset();
 
-    for (juce::Component* child :
-         std::initializer_list<juce::Component*>{&circuitHint, &onButton, &removeButton}) {
-        child->setVisible(unit.has_value());
-    }
+    const bool isPathMix = unit && unit->isPathMix;
+    circuitHint.setVisible(unit.has_value());
+    onButton.setVisible(unit.has_value() && !isPathMix);
+    removeButton.setVisible(unit.has_value());
+    removeButton.setButtonText(isPathMix ? TRANS("Remove path") : TRANS("Remove"));
+    removeButton.setTooltip(
+        isPathMix ? TRANS("Remove this path with its units. The other path stays in the chain.")
+                  : juce::String{}
+    );
     automateButton.setVisible(unit.has_value() && automation != nullptr);
     const bool hasFile = unit && unit->description->fileKind != engine::FileKind::none;
     fileLabel.setVisible(hasFile);
@@ -95,14 +106,20 @@ void UnitEditor::show(const std::optional<model::UnitInfo>& unit) {
     if (unit) {
         const auto& description = *unit->description;
         colour = styleFor(description.category).colour;
+        fileKind = description.fileKind;
         name.setText(translated(description.name), juce::dontSendNotification);
         soundHint.setText(translated(description.soundHint), juce::dontSendNotification);
         circuitHint.setText(translated(description.circuitHint), juce::dontSendNotification);
         onButton.setToggleState(!unit->isBypassed, juce::dontSendNotification);
-        for (int i = 0; i < static_cast<int>(description.parameters.size()); ++i) {
-            addKnob(*unit, i);
+        showControls(*unit);
+        if (microphonePanel && previousUnit == shownUnit) {
+            microphonePanel->showPage(previousPage);
         }
-        showFile(*unit);
+        if (hasFile) {
+            showFile(*unit);
+        } else {
+            circuitHint.setColour(juce::Label::textColourId, colours::quietText);
+        }
     } else {
         colour = colours::utility;
         name.setText(TRANS("Nothing here yet"), juce::dontSendNotification);
@@ -112,41 +129,50 @@ void UnitEditor::show(const std::optional<model::UnitInfo>& unit) {
     repaint();
 }
 
-void UnitEditor::addKnob(const model::UnitInfo& unit, int index) {
-    const auto position = static_cast<std::size_t>(index);
-    auto knob = std::make_unique<ParameterKnob>(unit.description->parameters[position], colour);
-    knob->setValue(unit.parameters[position]);
-    knob->onValueChange = [this, id = unit.instanceId, index](float value) {
-        rig.setParameter(id, index, value);
-    };
-    const int slot = unit.automationSlots[position];
-    if (automation != nullptr && slot != engine::noAutomationSlot) {
-        const auto& parameter = unit.description->parameters[position];
-        knob->setAutomationSlot(slot);
-        knob->onEditStarted = [this, slot] { automation->beginMove(slot); };
-        knob->onValueChange = [this, id = unit.instanceId, index, slot, &parameter](float value) {
-            rig.setParameter(id, index, value);
-            automation->move(slot, engine::positionOfValue(parameter, value));
-        };
-        knob->onEditFinished = [this, slot] {
-            automation->endMove(slot);
-            notifyEdited();
-        };
-    } else {
-        knob->onEditFinished = [this] { notifyEdited(); };
+void UnitEditor::showControls(const model::UnitInfo& unit) {
+    const ParameterEdits edits{rig, automation, unit, [this] { notifyEdited(); }};
+    if (MicrophonePanel::canShow(unit)) {
+        microphonePanel = std::make_unique<MicrophonePanel>(edits, unit, colour);
+        addAndMakeVisible(*microphonePanel);
+        return;
     }
+    for (int i = 0; i < static_cast<int>(unit.description->parameters.size()); ++i) {
+        if (isUsed(unit, i)) {
+            addKnob(edits, unit, i);
+        }
+    }
+}
+
+/// Without a microphone panel, microphone parameters have no effect.
+bool UnitEditor::isUsed(const model::UnitInfo& unit, int index) {
+    const auto parameters = unit.description->parameters;
+    const auto position = static_cast<std::size_t>(index);
+    return position >= parameters.size() || MicrophonePanel::canShow(unit) ||
+           !engine::microphone_ids::isMicrophoneId(parameters[position].id);
+}
+
+void UnitEditor::addKnob(const ParameterEdits& edits, const model::UnitInfo& unit, int index) {
+    auto knob = std::make_unique<ParameterKnob>(edits.description(index), colour);
+    knob->setValue(unit.parameters[static_cast<std::size_t>(index)]);
+    knob->setAutomationSlot(edits.automationSlot(index));
+    knob->onEditStarted = [edits, index] { edits.begin(index); };
+    knob->onValueChange = [edits, index](float value) { edits.change(index, value); };
+    knob->onEditFinished = [edits, index] { edits.end(index); };
     addAndMakeVisible(*knob);
-    knobs.push_back(std::move(knob));
+    knobs.push_back({.index = index, .component = std::move(knob)});
 }
 
 void UnitEditor::updateValues(const model::UnitInfo& unit) {
-    if (unit.instanceId != shownUnit || unit.parameters.size() != knobs.size()) {
+    if (unit.instanceId != shownUnit) {
         return;
     }
     onButton.setToggleState(!unit.isBypassed, juce::dontSendNotification);
-    for (std::size_t i = 0; i < knobs.size(); ++i) {
-        if (!knobs[i]->isBeingDragged()) {
-            knobs[i]->setValue(unit.parameters[i]);
+    if (microphonePanel) {
+        microphonePanel->setValues(unit.parameters);
+    }
+    for (const auto& [index, knob] : knobs) {
+        if (!knob->isBeingDragged()) {
+            knob->setValue(unit.parameters[static_cast<std::size_t>(index)]);
         }
     }
 }
@@ -174,6 +200,12 @@ void UnitEditor::showAutomationMenu() {
         }
         const auto knobDescriptions = unit.description->parameters;
         for (std::size_t i = 0; i < unit.automationSlots.size(); ++i) {
+            if (!isUsed(unit, static_cast<int>(i))) {
+                continue;
+            }
+            if (unit.isPathMix && i == knobDescriptions.size()) {
+                continue; // A path has no switch.
+            }
             const int slot = unit.automationSlots[i];
             const bool isAssigned = slot != engine::noAutomationSlot;
             auto text = i < knobDescriptions.size() ? translated(knobDescriptions[i].name)
@@ -192,26 +224,41 @@ void UnitEditor::showAutomationMenu() {
 }
 
 void UnitEditor::showFile(const model::UnitInfo& unit) {
+    const auto texts = fileTextsFor(unit.description->fileKind);
+    loadButton.setButtonText(texts.loadButton);
+    builtInButton.setButtonText(texts.removeButton);
+    builtInButton.setEnabled(!unit.file.empty());
+
     const auto fileName =
         juce::File::createFileWithoutCheckingPath(juce::String::fromUTF8(unit.file.c_str()))
             .getFileName();
-    juce::String text = TRANS("Built-in response");
+    juce::String text = texts.withoutFile;
     if (unit.isFileMissing) {
-        text = TRANS("File not found, using built-in:") + " " + fileName;
+        text = texts.fileMissing + " " + fileName;
     } else if (!unit.file.empty()) {
         text = fileName;
     }
+    showFileMessage(text, fileHint(unit), unit.isFileMissing);
+}
+
+void UnitEditor::showFileMessage(
+    const juce::String& text, const juce::String& hint, bool isWarning
+) {
     fileLabel.setText(text, juce::dontSendNotification);
-    fileLabel.setColour(
-        juce::Label::textColourId, unit.isFileMissing ? colours::warning : colours::text
+    fileLabel.setColour(juce::Label::textColourId, isWarning ? colours::warning : colours::text);
+    if (hint.isNotEmpty()) {
+        circuitHint.setText(hint, juce::dontSendNotification);
+    }
+    const bool isHintWarning = isWarning && hint.isNotEmpty();
+    circuitHint.setColour(
+        juce::Label::textColourId, isHintWarning ? colours::warning : colours::quietText
     );
-    builtInButton.setEnabled(!unit.file.empty());
 }
 
 void UnitEditor::chooseFile() {
-    fileChooser = std::make_unique<juce::FileChooser>(
-        TRANS("Choose an impulse response"), juce::File{}, "*.wav"
-    );
+    const auto texts = fileTextsFor(fileKind);
+    fileChooser =
+        std::make_unique<juce::FileChooser>(texts.dialogTitle, juce::File{}, texts.filePattern);
     constexpr auto browserFlags =
         juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
     fileChooser->launchAsync(browserFlags, [this](const juce::FileChooser& chooser) {
@@ -230,10 +277,11 @@ void UnitEditor::loadFile(const juce::File& file) {
         notifyEdited();
         return;
     }
-    fileLabel.setText(
-        TRANS("This file can't be used:") + " " + file.getFileName(), juce::dontSendNotification
+    showFileMessage(
+        TRANS("This file can't be used:") + " " + file.getFileName(),
+        problemText(rig.loadProblem()),
+        true
     );
-    fileLabel.setColour(juce::Label::textColourId, colours::warning);
 }
 
 void UnitEditor::notifyEdited() const {
@@ -272,6 +320,9 @@ void UnitEditor::resized() {
         fileRow.removeFromLeft(buttonGap);
         fileLabel.setBounds(fileRow);
     }
+    if (microphonePanel) {
+        microphonePanel->setBounds(area.withTrimmedBottom(panelGap));
+    }
     layOutKnobs(area);
 }
 
@@ -287,7 +338,7 @@ void UnitEditor::layOutKnobs(juce::Rectangle<int> area) {
     const int height = rows > 0 ? juce::jmin(knobHeight, area.getHeight() / rows) : knobHeight;
     for (const auto& knob : knobs) {
         box.items.add(
-            juce::FlexItem(*knob)
+            juce::FlexItem(*knob.component)
                 .withWidth(static_cast<float>(knobWidth))
                 .withHeight(static_cast<float>(height))
         );

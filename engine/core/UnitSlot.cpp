@@ -4,18 +4,34 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
+#include <functional>
+#include <utility>
 
 namespace valtor::engine {
 
-UnitSlot::UnitSlot(std::unique_ptr<Unit> unitToOwn)
+namespace {
+
+/// Echoes below -90 dB are over.
+constexpr float quietPeak = 3e-5F;
+
+} // namespace
+
+UnitSlot::UnitSlot(
+    std::unique_ptr<Unit> unitToOwn, std::shared_ptr<const SceneSelection> sceneSelection
+)
     : unit(std::move(unitToOwn))
-    , parameters(unit->description().parameters.size())
-    , automationSlots(parameters.size() + 1) {
+    , selection(std::move(sceneSelection))
+    , numParameters(unit->description().parameters.size())
+    , parameters(numParameters * numScenes)
+    , automationSlots(numParameters + 1) {
     for (auto& slot : automationSlots) {
         slot.store(noAutomationSlot);
     }
-    for (std::size_t i = 0; i < parameters.size(); ++i) {
-        parameters[i].store(unit->description().parameters[i].defaultValue);
+    for (int i = 0; i < switchIndex(); ++i) {
+        setParameterInAllScenes(
+            i, unit->description().parameters[static_cast<std::size_t>(i)].defaultValue
+        );
     }
 }
 
@@ -23,26 +39,79 @@ const UnitDescription& UnitSlot::description() const noexcept {
     return unit->description();
 }
 
+std::atomic<float>& UnitSlot::storedParameter(int scene, int index) noexcept {
+    // The value is part of this object, which can be changed here.
+    return const_cast<std::atomic<float>&>(std::as_const(*this).storedParameter(scene, index));
+}
+
+const std::atomic<float>& UnitSlot::storedParameter(int scene, int index) const noexcept {
+    assert(scene >= 0 && scene < numScenes);
+    assert(index >= 0 && index < switchIndex());
+    return parameters
+        [static_cast<std::size_t>(scene) * numParameters + static_cast<std::size_t>(index)];
+}
+
+void UnitSlot::setParameterIn(int scene, int index, float value) noexcept {
+    auto& stored = storedParameter(scene, index);
+    const auto& range = description().parameters[static_cast<std::size_t>(index)];
+    stored.store(std::clamp(value, range.minimum, range.maximum), std::memory_order_relaxed);
+}
+
+float UnitSlot::parameterIn(int scene, int index) const noexcept {
+    return storedParameter(scene, index).load(std::memory_order_relaxed);
+}
+
+void UnitSlot::setParameterInAllScenes(int index, float value) noexcept {
+    for (int scene = 0; scene < numScenes; ++scene) {
+        setParameterIn(scene, index, value);
+    }
+}
+
 void UnitSlot::setParameter(int index, float value) noexcept {
-    assert(index >= 0 && index < static_cast<int>(parameters.size()));
-    const auto position = static_cast<std::size_t>(index);
-    const auto& range = description().parameters[position];
-    parameters[position].store(
-        std::clamp(value, range.minimum, range.maximum), std::memory_order_relaxed
-    );
+    if (automationSlot(index) != noAutomationSlot) {
+        setParameterInAllScenes(index, value);
+    } else {
+        setParameterIn(selection->selected(), index, value);
+    }
 }
 
 float UnitSlot::parameter(int index) const noexcept {
-    assert(index >= 0 && index < static_cast<int>(parameters.size()));
-    return parameters[static_cast<std::size_t>(index)].load(std::memory_order_relaxed);
+    return parameterIn(selection->selected(), index);
+}
+
+void UnitSlot::setBypassedIn(int scene, bool shouldBeBypassed) noexcept {
+    assert(scene >= 0 && scene < numScenes);
+    bypassed[static_cast<std::size_t>(scene)].store(shouldBeBypassed, std::memory_order_relaxed);
+}
+
+bool UnitSlot::isBypassedIn(int scene) const noexcept {
+    assert(scene >= 0 && scene < numScenes);
+    return bypassed[static_cast<std::size_t>(scene)].load(std::memory_order_relaxed);
+}
+
+void UnitSlot::setBypassedInAllScenes(bool shouldBeBypassed) noexcept {
+    for (int scene = 0; scene < numScenes; ++scene) {
+        setBypassedIn(scene, shouldBeBypassed);
+    }
 }
 
 void UnitSlot::setBypassed(bool shouldBeBypassed) noexcept {
-    bypassed.store(shouldBeBypassed, std::memory_order_relaxed);
+    if (automationSlot(switchIndex()) != noAutomationSlot) {
+        setBypassedInAllScenes(shouldBeBypassed);
+    } else {
+        setBypassedIn(selection->selected(), shouldBeBypassed);
+    }
 }
 
 bool UnitSlot::isBypassed() const noexcept {
-    return bypassed.load(std::memory_order_relaxed);
+    return isBypassedIn(selection->selected());
+}
+
+void UnitSlot::copyScene(int source, int destination) noexcept {
+    setBypassedIn(destination, isBypassedIn(source));
+    for (int i = 0; i < switchIndex(); ++i) {
+        setParameterIn(destination, i, parameterIn(source, i));
+    }
 }
 
 void UnitSlot::setAutomationSlot(int index, int automationSlot) noexcept {
@@ -50,6 +119,14 @@ void UnitSlot::setAutomationSlot(int index, int automationSlot) noexcept {
     automationSlots[static_cast<std::size_t>(index)].store(
         automationSlot, std::memory_order_relaxed
     );
+    if (automationSlot == noAutomationSlot) {
+        return;
+    }
+    if (index == switchIndex()) {
+        setBypassedInAllScenes(isBypassed());
+    } else {
+        setParameterInAllScenes(index, parameter(index));
+    }
 }
 
 int UnitSlot::automationSlot(int index) const noexcept {
@@ -79,38 +156,41 @@ bool UnitSlot::loadFile(const std::filesystem::path& file) {
     return unit->loadFile(file);
 }
 
+FileProblem UnitSlot::fileProblem() const noexcept {
+    return unit->fileProblem();
+}
+
+CapturedGear UnitSlot::capturedGear() const noexcept {
+    return unit->capturedGear();
+}
+
 void UnitSlot::prepare(const ProcessSpec& spec) {
     unit->prepare(spec);
     // Nothing is known about the unit's settings now, so all are sent again.
     appliedParameters.clear();
-    appliedParameters.reserve(parameters.size());
-    for (std::size_t i = 0; i < parameters.size(); ++i) {
-        appliedParameters.push_back(parameters[i].load(std::memory_order_relaxed));
-        unit->setParameter(static_cast<int>(i), appliedParameters.back());
+    appliedParameters.reserve(numParameters);
+    for (int i = 0; i < switchIndex(); ++i) {
+        appliedParameters.push_back(parameter(i));
+        unit->setParameter(i, appliedParameters.back());
     }
     unit->reset();
 
-    dryAudio.assign(
-        static_cast<std::size_t>(spec.numChannels),
-        std::vector<float>(static_cast<std::size_t>(spec.maximumBlockSize))
-    );
+    dryAudio.prepare(spec.numChannels, spec.maximumBlockSize);
+    dryDelay.prepare(spec.numChannels, unit->latencySamples());
     effectAmount.setTarget(isBypassed() ? 0.0F : 1.0F);
     effectAmount.prepare(spec.sampleRate);
+    longestEchoGap = static_cast<int>(description().longestEchoGapSeconds * spec.sampleRate);
+    hasEchoesLeft = false;
+    quietSamples = 0;
 }
 
 void UnitSlot::process(AudioBlock block) noexcept {
-    const bool wasSilent = effectAmount.value() == 0.0F && !effectAmount.isRamping();
-    effectAmount.setTarget(isBypassed() ? 0.0F : 1.0F);
-
-    if (effectAmount.isRamping()) {
-        if (wasSilent) {
-            applyChangedParameters();
-            unit->reset(); // Drops sound left over from before the bypass.
-        }
-        processWithFade(block);
-    } else if (!wasSilent) {
-        applyChangedParameters();
-        unit->process(block);
+    // Read once, because another thread may switch at any time.
+    const int scene = selection->selected();
+    if (longestEchoGap > 0) {
+        processRingingOut(block, scene);
+    } else {
+        processCuttingOff(block, scene);
     }
 
     for (int channel = 0; channel < block.numChannels(); ++channel) {
@@ -118,9 +198,109 @@ void UnitSlot::process(AudioBlock block) noexcept {
     }
 }
 
-void UnitSlot::applyChangedParameters() noexcept {
-    for (std::size_t i = 0; i < parameters.size(); ++i) {
-        const float value = parameters[i].load(std::memory_order_relaxed);
+void UnitSlot::processCuttingOff(AudioBlock block, int scene) noexcept {
+    const bool wasSilent = effectAmount.value() == 0.0F && !effectAmount.isRamping();
+    effectAmount.setTarget(isBypassedIn(scene) ? 0.0F : 1.0F);
+
+    const bool isFading = effectAmount.isRamping();
+    const bool isLate = unit->latencySamples() > 0;
+    if (isFading || isLate) {
+        storeDryAudio(block); // Always when late, so that a bypass finds the past sound.
+    }
+    if (isFading) {
+        if (wasSilent) {
+            applyChangedParameters(scene);
+            unit->reset(); // Drops sound left over from before the bypass.
+        }
+        processWithFade(block, scene);
+    } else if (!wasSilent) {
+        applyChangedParameters(scene);
+        unit->process(block);
+    } else if (isLate) {
+        const auto dry = dryAudio.block(block.numChannels(), block.numSamples());
+        for (int channel = 0; channel < block.numChannels(); ++channel) {
+            std::ranges::copy(dry.channel(channel), block.channel(channel).begin());
+        }
+    }
+}
+
+/// Switches off by fading out what goes into the unit, not what comes out.
+void UnitSlot::processRingingOut(AudioBlock block, int scene) noexcept {
+    const bool isOn = !isBypassedIn(scene);
+    effectAmount.setTarget(isOn ? 1.0F : 0.0F);
+    if (isOn) { // While off, echoes keep the settings that they were played with.
+        applyChangedParameters(scene);
+        if (!hasEchoesLeft) {
+            unit->reset();
+        }
+        hasEchoesLeft = true;
+        quietSamples = 0;
+    }
+
+    const bool isFullyOn = isOn && !effectAmount.isRamping();
+    const bool isLate = unit->latencySamples() > 0;
+    if (isFullyOn && !isLate) {
+        unit->process(block);
+        return;
+    }
+    if (!hasEchoesLeft && !isLate) {
+        return;
+    }
+
+    divideInput(block);
+    if (hasEchoesLeft) {
+        unit->process(block);
+    }
+    if (!isOn && !effectAmount.isRamping()) {
+        stopWhenQuiet(block);
+    }
+    const auto dry = dryAudio.block(block.numChannels(), block.numSamples());
+    for (int channel = 0; channel < block.numChannels(); ++channel) {
+        const auto output = block.channel(channel);
+        std::ranges::transform(output, dry.channel(channel), output.begin(), std::plus<>{});
+    }
+}
+
+/// Leaves the share of the sound for the unit in the block and puts the rest in
+/// the dry audio.
+void UnitSlot::divideInput(AudioBlock block) noexcept {
+    const auto dry = dryAudio.block(block.numChannels(), block.numSamples());
+    for (std::size_t sample = 0; sample < static_cast<std::size_t>(block.numSamples()); ++sample) {
+        const float amount = effectAmount.next();
+        for (int channel = 0; channel < block.numChannels(); ++channel) {
+            float& input = block.channel(channel)[sample];
+            dry.channel(channel)[sample] = (1.0F - amount) * input;
+            input *= amount;
+        }
+    }
+    dryDelay.process(dry);
+}
+
+void UnitSlot::stopWhenQuiet(AudioBlock echoes) noexcept {
+    for (int channel = 0; channel < echoes.numChannels(); ++channel) {
+        const bool isQuiet = std::ranges::all_of(echoes.channel(channel), [](float sample) {
+            return std::abs(sample) < quietPeak;
+        });
+        if (!isQuiet) {
+            quietSamples = 0;
+            return;
+        }
+    }
+    quietSamples += echoes.numSamples();
+    hasEchoesLeft = quietSamples < longestEchoGap;
+}
+
+void UnitSlot::storeDryAudio(AudioBlock block) noexcept {
+    const auto dry = dryAudio.block(block.numChannels(), block.numSamples());
+    for (int channel = 0; channel < block.numChannels(); ++channel) {
+        std::ranges::copy(block.channel(channel), dry.channel(channel).begin());
+    }
+    dryDelay.process(dry);
+}
+
+void UnitSlot::applyChangedParameters(int scene) noexcept {
+    for (std::size_t i = 0; i < numParameters; ++i) {
+        const float value = parameterIn(scene, static_cast<int>(i));
         if (value != appliedParameters[i]) {
             appliedParameters[i] = value;
             unit->setParameter(static_cast<int>(i), value);
@@ -128,20 +308,17 @@ void UnitSlot::applyChangedParameters() noexcept {
     }
 }
 
-void UnitSlot::processWithFade(AudioBlock block) noexcept {
-    for (int channel = 0; channel < block.numChannels(); ++channel) {
-        std::ranges::copy(
-            block.channel(channel), dryAudio[static_cast<std::size_t>(channel)].begin()
-        );
+void UnitSlot::processWithFade(AudioBlock block, int scene) noexcept {
+    if (!isBypassedIn(scene)) { // A sound that fades out keeps its settings.
+        applyChangedParameters(scene);
     }
-
-    applyChangedParameters();
     unit->process(block);
 
+    const auto dryBlock = dryAudio.block(block.numChannels(), block.numSamples());
     for (std::size_t sample = 0; sample < static_cast<std::size_t>(block.numSamples()); ++sample) {
         const float amount = effectAmount.next();
         for (int channel = 0; channel < block.numChannels(); ++channel) {
-            const float dry = dryAudio[static_cast<std::size_t>(channel)][sample];
+            const float dry = dryBlock.channel(channel)[sample];
             float& output = block.channel(channel)[sample];
             output = dry + amount * (output - dry);
         }

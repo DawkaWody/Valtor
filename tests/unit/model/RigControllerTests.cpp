@@ -89,7 +89,21 @@ TEST_CASE("RigController remembers a file it could not load", "[model][rig]") {
     rig.restore({{.unitId = levelId, .parameters = {}, .file = "/missing.wav"}});
 
     CHECK(rig.units()[0].isFileMissing);
-    CHECK(rig.state()[0].file == "/missing.wav");
+    CHECK(rig.state().start[0].file == "/missing.wav");
+}
+
+TEST_CASE("RigController says why a capture can't be used", "[model][rig]") {
+    RigPlayer player;
+    RigController rig{player};
+    const auto id = rig.addUnit("amp.neuralCapture", 0).value();
+
+    const bool wasLoaded = rig.loadFile(id, "/missing.nam");
+    const auto problem = rig.loadProblem();
+    rig.restore({{.unitId = "amp.neuralCapture", .parameters = {}, .file = "/missing.nam"}});
+
+    CHECK_FALSE(wasLoaded);
+    CHECK(problem == valtor::engine::FileProblem::unreadable);
+    CHECK(rig.units()[0].fileProblem == valtor::engine::FileProblem::unreadable);
 }
 
 TEST_CASE("RigController changes are heard", "[model][rig]") {

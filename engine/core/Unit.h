@@ -33,6 +33,16 @@ public:
     /// previous sound if the file is missing or unusable.
     [[nodiscard]] virtual bool loadFile(const std::filesystem::path& /*file*/) { return false; }
 
+    /// Why the last call to loadFile() failed.
+    [[nodiscard]] virtual FileProblem fileProblem() const noexcept {
+        return FileProblem::unspecified;
+    }
+
+    /// What the loaded capture was made of, if the unit plays captures.
+    [[nodiscard]] virtual CapturedGear capturedGear() const noexcept {
+        return CapturedGear::unknown;
+    }
+
     /// Gets the unit ready to play. Also resets it.
     virtual void prepare(const ProcessSpec& spec) = 0;
 

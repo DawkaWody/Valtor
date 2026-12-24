@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/core/UnitFile.h"
+
 #include <span>
 #include <string_view>
 
@@ -25,12 +27,6 @@ enum class ParameterScale {
     logarithmic,
 };
 
-/// Files a unit can load.
-enum class FileKind {
-    none,
-    impulseResponse,
-};
-
 /// Describes one knob or switch. The id is stored in presets and never changes.
 struct ParameterDescription {
     std::string_view id;
@@ -40,6 +36,9 @@ struct ParameterDescription {
     float maximum;
     float defaultValue;
     ParameterScale scale = ParameterScale::linear;
+    /// Names of the values 0, 1, 2 and so on, for a switch or a list. Values in
+    /// between, which automation can send, count as the nearest one.
+    std::span<const std::string_view> choices = {};
 };
 
 /// Everything the browser, editor and presets need to know about a unit.
@@ -56,6 +55,9 @@ struct UnitDescription {
     /// True if the unit can turn a mono signal into stereo.
     bool makesStereo = false;
     FileKind fileKind = FileKind::none;
+    /// The longest silence before another echo may come. More than zero means
+    /// that echoes ring out after the unit is switched off.
+    float longestEchoGapSeconds = 0.0F;
 };
 
 } // namespace valtor::engine

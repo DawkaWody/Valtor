@@ -20,7 +20,16 @@ public:
     /// Audio thread. Does nothing before prepare().
     void process(std::span<float> samples) noexcept;
 
+    /// Audio thread. Takes in sound like process(), but saves the work of
+    /// calculating a result that isn't needed.
+    void skip(std::span<const float> samples) noexcept;
+
+    /// Older sound than this many samples has no effect.
+    [[nodiscard]] std::size_t length() const noexcept { return reversedResponse.size(); }
+
 private:
+    void remember(float sample) noexcept;
+
     /// Last coefficient first, in the same order as the samples in the history.
     std::vector<float> reversedResponse;
     /// The most recent input, ending before writePosition.

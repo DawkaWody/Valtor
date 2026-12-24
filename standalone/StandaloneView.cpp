@@ -11,7 +11,7 @@ constexpr int barPadding = 6;
 constexpr int soundButtonWidth = 110;
 constexpr int settingsButtonWidth = 130;
 constexpr int defaultWidth = 920;
-constexpr int defaultHeight = 660;
+constexpr int defaultHeight = 700;
 
 } // namespace
 
@@ -59,6 +59,10 @@ void StandaloneView::resized() {
     settingsButton.setBounds(bar.removeFromRight(settingsButtonWidth));
     status.setBounds(bar);
     editor->setBounds(area);
+}
+
+bool StandaloneView::keyPressed(const juce::KeyPress& key) {
+    return editor->keyPressed(key);
 }
 
 void StandaloneView::changeListenerCallback(juce::ChangeBroadcaster* /*source*/) {

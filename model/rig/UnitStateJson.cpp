@@ -1,5 +1,8 @@
 #include "model/rig/UnitStateJson.h"
 
+#include <algorithm>
+#include <utility>
+
 namespace valtor::model {
 
 namespace {
@@ -11,6 +14,20 @@ constexpr auto bypassedKey = "bypassed";
 constexpr auto parametersKey = "parameters";
 constexpr auto fileKey = "file";
 constexpr auto automationKey = "automation";
+constexpr auto unitsKey = "units";
+constexpr auto splitsKey = "splits";
+constexpr auto pathsKey = "paths";
+constexpr auto mixKey = "mix";
+constexpr auto afterKey = "after";
+constexpr auto laterScenesKey = "laterScenes";
+constexpr auto scenesKey = "scenes";
+constexpr auto sceneNameKey = "name";
+constexpr auto selectedSceneKey = "selectedScene";
+
+/// Scenes are numbered from 1 in files, as the user sees them.
+std::string numberOf(int scene) {
+    return std::to_string(scene + 1);
+}
 
 Json toJsonObject(const UnitState& unit) {
     Json json{
@@ -24,7 +41,43 @@ Json toJsonObject(const UnitState& unit) {
     if (!unit.automation.empty()) {
         json[automationKey] = unit.automation;
     }
+    for (const auto& [scene, settings] : unit.laterScenes) {
+        json[laterScenesKey][numberOf(scene)] = {
+            {bypassedKey, settings.isBypassed}, {parametersKey, settings.parameters}
+        };
+    }
     return json;
+}
+
+SceneSettings readSettings(const Json& json) {
+    SceneSettings settings;
+    if (const auto bypassed = json.find(bypassedKey);
+        bypassed != json.end() && bypassed->is_boolean()) {
+        settings.isBypassed = bypassed->get<bool>();
+    }
+    if (const auto parameters = json.find(parametersKey);
+        parameters != json.end() && parameters->is_object()) {
+        for (const auto& [id, value] : parameters->items()) {
+            if (value.is_number()) {
+                settings.parameters[id] = value.get<float>();
+            }
+        }
+    }
+    return settings;
+}
+
+std::map<int, SceneSettings> readLaterScenes(const Json& json) {
+    std::map<int, SceneSettings> scenes;
+    if (!json.is_object()) {
+        return scenes;
+    }
+    for (int scene = 1; scene < engine::numScenes; ++scene) {
+        const auto settings = json.find(numberOf(scene));
+        if (settings != json.end() && settings->is_object()) {
+            scenes.emplace(scene, readSettings(*settings));
+        }
+    }
+    return scenes;
 }
 
 std::optional<UnitState> readUnit(const Json& json) {
@@ -37,20 +90,11 @@ std::optional<UnitState> readUnit(const Json& json) {
     } else {
         return std::nullopt;
     }
-    if (const auto bypassed = json.find(bypassedKey);
-        bypassed != json.end() && bypassed->is_boolean()) {
-        unit.isBypassed = bypassed->get<bool>();
-    }
+    auto firstScene = readSettings(json);
+    unit.isBypassed = firstScene.isBypassed;
+    unit.parameters = std::move(firstScene.parameters);
     if (const auto file = json.find(fileKey); file != json.end() && file->is_string()) {
         unit.file = file->get<std::string>();
-    }
-    if (const auto parameters = json.find(parametersKey);
-        parameters != json.end() && parameters->is_object()) {
-        for (const auto& [id, value] : parameters->items()) {
-            if (value.is_number()) {
-                unit.parameters[id] = value.get<float>();
-            }
-        }
     }
     if (const auto automation = json.find(automationKey);
         automation != json.end() && automation->is_object()) {
@@ -60,12 +104,13 @@ std::optional<UnitState> readUnit(const Json& json) {
             }
         }
     }
+    if (const auto scenes = json.find(laterScenesKey); scenes != json.end()) {
+        unit.laterScenes = readLaterScenes(*scenes);
+    }
     return unit;
 }
 
-} // namespace
-
-Json unitsToJson(const std::vector<UnitState>& units) {
+Json seriesToJson(const std::vector<UnitState>& units) {
     Json list = Json::array();
     for (const auto& unit : units) {
         list.push_back(toJsonObject(unit));
@@ -73,14 +118,105 @@ Json unitsToJson(const std::vector<UnitState>& units) {
     return list;
 }
 
-std::vector<UnitState> unitsFromJson(const Json& list) {
+std::vector<UnitState> readSeries(const Json& json, const char* key) {
     std::vector<UnitState> units;
-    if (!list.is_array()) {
+    const auto list = json.find(key);
+    if (list == json.end() || !list->is_array()) {
         return units;
     }
-    for (const auto& entry : list) {
+    for (const auto& entry : *list) {
         if (auto unit = readUnit(entry)) {
             units.push_back(std::move(*unit));
+        }
+    }
+    return units;
+}
+
+engine::Split<UnitState> readSplit(const Json& json) {
+    engine::Split<UnitState> split;
+    split.after = readSeries(json, afterKey);
+    const auto paths = json.find(pathsKey);
+    if (paths == json.end() || !paths->is_array()) {
+        return split;
+    }
+    for (std::size_t i = 0; i < std::min(paths->size(), split.paths.size()); ++i) {
+        const auto& path = (*paths)[i];
+        if (!path.is_object()) {
+            continue;
+        }
+        split.paths[i].units = readSeries(path, unitsKey);
+        if (const auto mix = path.find(mixKey); mix != path.end()) {
+            split.paths[i].mix = readUnit(*mix).value_or(UnitState{});
+        }
+    }
+    return split;
+}
+
+Json toJsonObject(const SceneList& scenes) {
+    Json json = Json::object();
+    for (int scene = 0; scene < engine::numScenes; ++scene) {
+        if (const auto& name = scenes.names[static_cast<std::size_t>(scene)]) {
+            json[numberOf(scene)] = {{sceneNameKey, *name}};
+        }
+    }
+    return json;
+}
+
+SceneList readScenes(const Json& json) {
+    SceneList scenes;
+    const auto list = json.find(scenesKey);
+    if (list == json.end() || !list->is_object()) {
+        return scenes;
+    }
+    for (int scene = 0; scene < engine::numScenes; ++scene) {
+        const auto entry = list->find(numberOf(scene));
+        if (entry == list->end() || !entry->is_object()) {
+            continue;
+        }
+        const auto name = entry->find(sceneNameKey);
+        const bool hasName = name != entry->end() && name->is_string();
+        scenes.names[static_cast<std::size_t>(scene)] =
+            hasName ? cleanSceneName(name->get<std::string>()) : std::string{};
+    }
+    if (const auto selected = json.find(selectedSceneKey);
+        selected != json.end() && selected->is_number_integer() && *selected >= 1 &&
+        *selected <= engine::numScenes) {
+        const int scene = selected->get<int>() - 1;
+        scenes.selected = scenes.isUsed(scene) ? scene : 0;
+    }
+    return scenes;
+}
+
+} // namespace
+
+void writeUnits(Json& json, const RigUnits& units) {
+    Json splits = Json::array();
+    for (const auto& split : units.splits) {
+        Json paths = Json::array();
+        for (const auto& path : split.paths) {
+            paths.push_back(
+                {{unitsKey, seriesToJson(path.units)}, {mixKey, toJsonObject(path.mix)}}
+            );
+        }
+        splits.push_back({{pathsKey, std::move(paths)}, {afterKey, seriesToJson(split.after)}});
+    }
+    json[unitsKey] = seriesToJson(units.start);
+    json[splitsKey] = std::move(splits);
+    json[scenesKey] = toJsonObject(units.scenes);
+    json[selectedSceneKey] = units.scenes.selected + 1;
+}
+
+RigUnits readUnits(const Json& json) {
+    RigUnits units;
+    units.start = readSeries(json, unitsKey);
+    units.scenes = readScenes(json);
+    const auto splits = json.find(splitsKey);
+    if (splits == json.end() || !splits->is_array()) {
+        return units;
+    }
+    for (const auto& split : *splits) {
+        if (split.is_object()) {
+            units.splits.push_back(readSplit(split));
         }
     }
     return units;

@@ -61,7 +61,7 @@ Proposed split, 7 guitar and 3 bass:
 - Choice of cabinet, speaker and microphone type
 - One or more microphones, dragged around the speaker
 - Loading of the user's own impulse response (IR) files
-- Per-microphone level, pan, phase and delay alignment **(proposed)**
+- Per-microphone level, pan, polarity and delay alignment
 - Target for 1.0: about 20 cabinets, proposed as 15 guitar and 5 bass
 
 ## 6. Neural captures
@@ -120,7 +120,7 @@ Not included: multitrack mixing, timeline editing or MIDI sequencing.
 
 ## 11. Shaping and performing
 
-- **Scenes:** snapshots inside a preset, switched with no gap in the sound
+- **Scenes:** 8 snapshots of all knobs and switches inside a preset, switched with the keys 1 to 8 or from the DAW, with no gap in the sound
 - **Modulators:** LFOs, envelope followers and step sequencers that can move any knob
 - **Reamp audition:** loop a dry riff through the rig while turning knobs
 - **Meters:** levels between units, plus a frequency analyzer

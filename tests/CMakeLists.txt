@@ -5,6 +5,7 @@ add_executable(valtor_unit_tests
     support/AllocationGuard.cpp
     unit/engine/BiquadTests.cpp
     unit/engine/ParameterPositionTests.cpp
+    unit/engine/CaptureFileTests.cpp
     unit/engine/ConvolverTests.cpp
     unit/engine/DecibelsTests.cpp
     unit/engine/DelayLineTests.cpp
@@ -13,17 +14,23 @@ add_executable(valtor_unit_tests
     unit/engine/FeedbackDiodeClipperTests.cpp
     unit/engine/ImpulseResponseTests.cpp
     unit/engine/LevelUnitTests.cpp
+    unit/engine/MicrophoneTests.cpp
     unit/engine/MidPushOverdriveUnitTests.cpp
     unit/engine/MusicalNoteTests.cpp
+    unit/engine/NeuralCaptureUnitTests.cpp
     unit/engine/NoiseGateUnitTests.cpp
     unit/engine/OpenBackCabinetUnitTests.cpp
     unit/engine/OversamplerTests.cpp
     unit/engine/ParametricEqUnitTests.cpp
+    unit/engine/PathMixUnitTests.cpp
     unit/engine/PeakMeterTests.cpp
     unit/engine/PitchDetectorTests.cpp
     unit/engine/PowerAmpTests.cpp
+    unit/engine/RateConverterTests.cpp
+    unit/engine/RigChainTests.cpp
     unit/engine/RigPlayerTests.cpp
     unit/engine/RoomReverbUnitTests.cpp
+    unit/engine/RoutingTests.cpp
     unit/engine/SampleTapTests.cpp
     unit/engine/SignalPathTests.cpp
     unit/engine/SmoothedValueTests.cpp
@@ -44,10 +51,18 @@ add_executable(valtor_unit_tests
     unit/model/TextFileTests.cpp
     unit/model/RigHistoryTests.cpp
     unit/model/RigStateTests.cpp
+    unit/model/SceneTests.cpp
+    unit/model/SplitTests.cpp
     unit/support/AllocationGuardTests.cpp)
 target_compile_options(valtor_unit_tests PRIVATE ${VALTOR_STRICT_OPTIONS})
 target_link_libraries(valtor_unit_tests PRIVATE
-    valtor_engine valtor_model Catch2::Catch2WithMain)
+    valtor_engine valtor_model nlohmann_json::nlohmann_json Catch2::Catch2WithMain)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # Lets AllocationGuard also see memory that libraries take without using new.
+    target_link_options(valtor_unit_tests PRIVATE
+        -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=aligned_alloc,--wrap=posix_memalign)
+    target_compile_definitions(valtor_unit_tests PRIVATE VALTOR_COUNT_MALLOC)
+endif()
 catch_discover_tests(valtor_unit_tests DISCOVERY_MODE PRE_TEST)
 
 if(NOT VALTOR_BUILD_APP)
@@ -64,7 +79,9 @@ valtor_add_strict_sources(valtor_app_tests
     ../standalone/audio/SafeDeviceManager.cpp
     ../standalone/audio/SafePlayback.cpp
     app/Main.cpp
+    app/MicrophonePanelTests.cpp
     app/SafeDeviceManagerTests.cpp
+    app/SceneTests.cpp
     app/SafePlaybackTests.cpp
     app/RigUndoTests.cpp
     app/SettingsFileTests.cpp
@@ -77,5 +94,6 @@ target_compile_definitions(valtor_app_tests PRIVATE JUCE_LOG_ASSERTIONS=1)
 target_link_libraries(valtor_app_tests PRIVATE
     valtor_plugin_core
     juce::juce_audio_utils
+    nlohmann_json::nlohmann_json
     Catch2::Catch2)
 catch_discover_tests(valtor_app_tests DISCOVERY_MODE PRE_TEST)

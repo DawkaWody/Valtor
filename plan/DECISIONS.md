@@ -92,6 +92,23 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 | 47 | 128 automation slots, assigned with a button on each unit | Fixed list per unit, right-click menu | As proposed in APP_STRUCTURE.md. A button is easier to find and works from the keyboard |
 | 48 | Presets don't change the input and output level | Store the levels too | Those belong to the guitar and speakers, not to the sound |
 | 49 | Two built-in presets for now, one clean and one overdriven | Six presets | The user found six too similar while there are few effects. More follow with more units |
+| 50 | Microphones are moved with a few filters and short echoes instead of new impulse responses | Build responses on another thread and hand them over | No extra thread, nothing to hand over, and a DAW's fast export matches live playing exactly. The first cabinet is a model, so nothing measured is lost. Recorded cabinets will need another way |
+| 51 | Moving a microphone keeps the loudness the same | Quieter with distance, as in reality | Places can be compared fairly. Each microphone has its own level knob |
+| 52 | Splits have two paths and can't be nested | Free graph at once | Enough for two amps or a wet/dry rig. The graph view of M5 can replace the shape later |
+| 53 | Paths start at -6 dB, and an empty path passes the sound through | 0 dB, silent empty path | A new split doesn't change the sound or its level, and a dry path needs no units |
+| 54 | Panning keeps the total power equal, 3 dB louder on one side when fully panned | Turning the other side down | Paths don't get quieter as they move apart |
+| 55 | Removing a path removes its units, and the other path joins the chain | Putting all units in series | Two amps in series would be very loud. Undo brings the path back |
+| 56 | Captures play with NeuralAmpModelerCore and Eigen, compiled for every 64-bit x86 processor | Compile for processors with AVX2 | The user approved the libraries. AVX2 would take about a third off the load, but the plugin would crash on processors without it |
+| 57 | Only WaveNet and LSTM captures play, without extra filters between their layers | Accept everything the library loads | ConvNet allocates memory while playing. Of captures with several sizes, the largest is used. All common captures are covered |
+| 58 | Captures with a stated loudness are matched to -24 dB | -18 dB, as in the NAM plugin | Closer to the level of Valtor's own amps. Captures that state none play as they are |
+| 59 | A rig has 8 scenes, and an empty one starts as a copy of the scene that plays | Free number, 8 equal scenes from the start | Fixed for the DAW. Pressing an unused number never changes the sound, so it's safe while playing |
+| 60 | Edits belong to the scene that plays and are kept at once | Discard or store them by hand | Nothing to remember or lose. Undo takes back mistakes |
+| 61 | Units, their order and files belong to all scenes. A new unit is on in all of them | On only in the scene that plays | One rule, and replacing an amp leaves no scene without one |
+| 62 | A knob or switch assigned to the DAW has the same value in all scenes | Scenes and DAW both move it | Two masters would fight, and an export could differ from playing |
+| 63 | The DAW can't select an empty scene. The one before plays on | Fill it | The audio thread never changes the rig |
+| 64 | Switching a scene is no undo step, but undo returns to the scene of the edit | Undo switches too, or undo without showing where | The user sees what undo changed |
+| 65 | Presets and projects contain all scenes and open in the scene they were saved in | Always open the first | The sound is the one that was saved |
+| 66 | Delay and reverb ring out whenever they are switched off, with the settings they were played with | Cut off, or a switch for it | Expected when changing scenes. One behaviour is easier to learn |
 
 ## Risks
 

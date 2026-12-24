@@ -2,7 +2,8 @@
 
 namespace valtor::tests {
 
-/// Counts memory allocations made with new on this thread while it is alive.
+/// Counts memory allocations made with new on this thread while it is alive. On
+/// Linux also those made with malloc, which some libraries use directly.
 /// Use it around code that runs on the audio thread.
 class AllocationGuard {
 public:

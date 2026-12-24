@@ -11,12 +11,12 @@ namespace {
 
 using Json = nlohmann::json;
 
-// Version 2 added the list of units.
-constexpr int currentFormatVersion = 2;
+// Version 2 added the list of units, version 3 parallel paths and
+// scenes.
+constexpr int currentFormatVersion = 3;
 constexpr auto formatVersionKey = "formatVersion";
 constexpr auto inputLevelKey = "inputLevelDb";
 constexpr auto outputLevelKey = "outputLevelDb";
-constexpr auto unitsKey = "units";
 
 float readLevel(const Json& json, const char* key) {
     const auto& range = engine::LevelUnit::staticDescription().parameters[engine::LevelUnit::level];
@@ -39,12 +39,12 @@ bool hasSupportedVersion(const Json& json) {
 } // namespace
 
 std::string toJson(const RigState& state) {
-    const Json json{
+    Json json{
         {formatVersionKey, currentFormatVersion},
         {inputLevelKey, state.inputLevelDb},
         {outputLevelKey, state.outputLevelDb},
-        {unitsKey, unitsToJson(state.units)},
     };
+    writeUnits(json, state.units);
     return json.dump(2, ' ', false, Json::error_handler_t::replace);
 }
 
@@ -56,7 +56,7 @@ std::optional<RigState> rigStateFromJson(std::string_view text) {
     return RigState{
         .inputLevelDb = readLevel(json, inputLevelKey),
         .outputLevelDb = readLevel(json, outputLevelKey),
-        .units = unitsFromJson(json.value(unitsKey, Json::array())),
+        .units = readUnits(json),
     };
 }
 

@@ -13,7 +13,21 @@ FetchContent_Declare(nlohmann_json
     URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa
     SYSTEM)
 
-FetchContent_MakeAvailable(nlohmann_json)
+# These two are only downloaded, because their own build files would also build
+# tools and tests. The folder named by SOURCE_SUBDIR doesn't exist, which tells
+# CMake not to use those files.
+FetchContent_Declare(eigen
+    URL https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz
+    URL_HASH SHA256=e9c326dc8c05cd1e044c71f30f1b2e34a6161a3b6ecf445d56b53ff1669e3dec
+    SOURCE_SUBDIR not-used)
+
+FetchContent_Declare(neural_amp_modeler_core
+    URL https://github.com/sdatkinson/NeuralAmpModelerCore/archive/refs/tags/v0.6.2.tar.gz
+    URL_HASH SHA256=c5431689c06970f4314d7457558b0de6a399a7a2ec373cd9c41a3a28517ed4af
+    SOURCE_SUBDIR not-used)
+
+FetchContent_MakeAvailable(nlohmann_json eigen neural_amp_modeler_core)
+include(NeuralAmpModelerCore.cmake)
 if(VALTOR_BUILD_APP)
     FetchContent_MakeAvailable(juce)
 endif()

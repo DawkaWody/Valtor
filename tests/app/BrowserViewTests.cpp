@@ -48,7 +48,7 @@ TEST_CASE("BrowserView loads a preset into the rig", "[app][browser]") {
     session.browser.useSelected();
 
     CHECK(wasNotified);
-    CHECK(session.rig.units().size() == expected.units.size());
+    CHECK(session.rig.units().size() == expected.units.start.size());
 }
 
 TEST_CASE("BrowserView remembers favourites for the next time", "[app][browser]") {

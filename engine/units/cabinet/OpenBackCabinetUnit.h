@@ -1,20 +1,37 @@
 #pragma once
 
+#include "engine/cab/MicrophonePair.h"
 #include "engine/core/Unit.h"
 #include "engine/dsp/Biquad.h"
 #include "engine/dsp/Convolver.h"
 #include "engine/dsp/SmoothedValue.h"
 
+#include <array>
 #include <optional>
 #include <vector>
 
 namespace valtor::engine {
 
 /// The speaker cabinet of a small open-back combo, or an impulse response
-/// chosen by the user.
+/// chosen by the user. Two microphones can be moved in front of the speaker.
 class OpenBackCabinetUnit final : public Unit {
 public:
-    enum Parameter : int { lowCut, highCut, level };
+    /// The controls of a microphone, in the order of its parameters.
+    enum class MicrophoneControl : int { on, kind, position, distance, level, pan, polarity };
+    static constexpr int numMicrophoneControls = 7;
+
+    enum Parameter : int {
+        lowCut,
+        highCut,
+        level,
+        firstMicrophone,
+        linedUp = firstMicrophone + 2 * numMicrophoneControls,
+    };
+
+    [[nodiscard]] static constexpr int
+    microphoneParameter(int microphone, MicrophoneControl control) noexcept {
+        return firstMicrophone + microphone * numMicrophoneControls + static_cast<int>(control);
+    }
 
     OpenBackCabinetUnit();
 
@@ -41,11 +58,19 @@ private:
     };
 
     [[nodiscard]] static Recording makeBuiltInRecording();
+    void setMicrophoneParameter(int index, float value) noexcept;
+    void applyResponse(AudioBlock block) noexcept;
     void updateFilters() noexcept;
     void advanceFilters() noexcept;
 
     std::optional<Recording> userRecording;
     std::vector<Channel> channels;
+    std::array<MicrophoneSettings, MicrophonePair::count> microphoneSettings;
+    MicrophonePair microphones;
+    /// A user's file already contains its microphone, which can't be moved.
+    bool hasMicrophones = false;
+    /// For how long both channels have received the same sound.
+    std::size_t sameSamples = 0;
     double sampleRate = 48000.0;
     /// Smoothed as octaves above 1 Hz, so that sweeps sound even.
     SmoothedValue lowCutOctaves;

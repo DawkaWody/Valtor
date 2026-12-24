@@ -68,3 +68,18 @@ TEST_CASE("Biquad stays stable when the frequency is above the limit", "[engine]
 
     CHECK_THAT(output, WithinAbs(1.0, 1e-6));
 }
+
+TEST_CASE("Biquad coefficients change without a click", "[engine][dsp]") {
+    Biquad filter;
+    filter.setCoefficients(BiquadCoefficients::lowPass(sampleRate, 5000.0, 0.7));
+    for (int i = 0; i < 10000; ++i) {
+        static_cast<void>(filter.process(1.0));
+    }
+
+    // Both filters leave constant sound as it is, so nothing should move.
+    filter.setCoefficients(BiquadCoefficients::lowPass(sampleRate, 500.0, 0.7));
+
+    for (int i = 0; i < 100; ++i) {
+        CHECK_THAT(filter.process(1.0), WithinAbs(1.0, 1e-6));
+    }
+}

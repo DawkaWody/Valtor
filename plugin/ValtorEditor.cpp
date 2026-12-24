@@ -7,9 +7,9 @@ namespace valtor::plugin {
 namespace {
 
 constexpr int defaultWidth = 920;
-constexpr int defaultHeight = 620;
+constexpr int defaultHeight = 660;
 constexpr int minimumWidth = 640;
-constexpr int minimumHeight = 540;
+constexpr int minimumHeight = 580;
 constexpr int maximumWidth = 3840;
 constexpr int maximumHeight = 2160;
 
@@ -35,6 +35,7 @@ ValtorEditor::ValtorEditor(ValtorProcessor& valtorProcessor)
       ) {
     setLookAndFeel(&lookAndFeel);
     view.onRigEdited = [&valtorProcessor] { valtorProcessor.notifyRigEdited(); };
+    view.onSceneSelected = [&valtorProcessor] { valtorProcessor.notifySceneSelected(); };
     addAndMakeVisible(view);
     setResizable(true, true);
     setResizeLimits(minimumWidth, minimumHeight, maximumWidth, maximumHeight);
@@ -43,6 +44,10 @@ ValtorEditor::ValtorEditor(ValtorProcessor& valtorProcessor)
 
 ValtorEditor::~ValtorEditor() {
     setLookAndFeel(nullptr);
+}
+
+bool ValtorEditor::keyPressed(const juce::KeyPress& key) {
+    return view.keyPressed(key);
 }
 
 void ValtorEditor::resized() {

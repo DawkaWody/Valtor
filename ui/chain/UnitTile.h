@@ -9,7 +9,8 @@
 
 namespace valtor::ui {
 
-/// One unit in the chain strip. Click to select it, drag to move it.
+/// One unit in the chain strip. Click to select it, drag to move it. A low tile
+/// leaves out the category.
 class UnitTile final : public juce::Component, public juce::SettableTooltipClient {
 public:
     explicit UnitTile(const model::UnitInfo& unit);
@@ -31,10 +32,12 @@ public:
     std::function<void()> onSelected;
     std::function<void()> onBypassToggled;
     /// Position of the mouse in the parent component.
-    std::function<void(int x)> onDragged;
-    std::function<void(int x)> onDropped;
+    std::function<void(juce::Point<int> position)> onDragged;
+    std::function<void(juce::Point<int> position)> onDropped;
 
 private:
+    [[nodiscard]] bool isLow() const;
+
     model::InstanceId id;
     juce::String name;
     juce::String categoryName;
