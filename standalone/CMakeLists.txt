@@ -10,6 +10,7 @@ valtor_add_strict_sources(ValtorApp
     StandaloneView.cpp
     ValtorApplication.cpp
     audio/AudioSession.cpp
+    audio/SafeDeviceManager.cpp
     audio/SafePlayback.cpp)
 target_compile_definitions(ValtorApp PRIVATE VALTOR_VERSION="${PROJECT_VERSION}")
 target_link_libraries(ValtorApp PRIVATE

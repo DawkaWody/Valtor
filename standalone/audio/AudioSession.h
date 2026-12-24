@@ -1,5 +1,6 @@
 #pragma once
 
+#include "standalone/audio/SafeDeviceManager.h"
 #include "standalone/audio/SafePlayback.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -31,7 +32,7 @@ private:
 
     juce::AudioProcessor& processor;
     juce::PropertiesFile& settings;
-    juce::AudioDeviceManager devices;
+    SafeDeviceManager devices;
     juce::AudioProcessorPlayer player;
     juce::String openError;
     SafePlayback safePlayback;

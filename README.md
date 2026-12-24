@@ -32,6 +32,8 @@ Sound is off at first to prevent feedback. Use headphones, choose your input und
 
 The strip shows your rig from guitar to speakers. Click a unit to see its knobs, drag it to move it, and press **+** to add another.
 
+On Windows, use an ASIO driver made for your interface if there is one. Otherwise choose **Windows Audio (Exclusive Mode)** and the smallest buffer that doesn't crackle. Plug your headphones into the same interface as the guitar.
+
 On Linux with PipeWire, ask for a small buffer to get a low delay:
 
 ```sh
