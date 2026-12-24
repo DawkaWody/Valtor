@@ -7,7 +7,7 @@ using namespace valtor::model;
 namespace {
 
 RigSnapshot rigWithUnit(InstanceId id) {
-    return {.units = {{.instanceId = id, .state = {.unitId = "x", .parameters = {}, .file = {}}}}};
+    return {{.instanceId = id, .state = {.unitId = "x", .parameters = {}, .file = {}}}};
 }
 
 } // namespace

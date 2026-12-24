@@ -107,6 +107,8 @@ Input > calibration > tuner tap > rig graph > master > output
 ```
 
 - The rig is one graph. The chain and cable views are two ways to show it.
+- For now the graph has a fixed shape: a series of units that can split into two paths and merge again, several times but not inside each other. `Routing` in `engine/core` describes it for playing, saving, undo and the interface alike.
+- Each path ends with its mix, a unit with level and pan that is never listed in the browser.
 - Graphs too complex for the chain view show the unusual part as a single block that opens in the cable view.
 - Parallel paths are time-aligned automatically when units have different delays.
 

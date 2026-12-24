@@ -92,6 +92,10 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 | 47 | 128 automation slots, assigned with a button on each unit | Fixed list per unit, right-click menu | As proposed in APP_STRUCTURE.md. A button is easier to find and works from the keyboard |
 | 48 | Presets don't change the input and output level | Store the levels too | Those belong to the guitar and speakers, not to the sound |
 | 49 | Two built-in presets for now, one clean and one overdriven | Six presets | The user found six too similar while there are few effects. More follow with more units |
+| 50 | Splits have two paths and can't be nested | Free graph at once | Enough for two amps or a wet/dry rig. The graph view of M5 can replace the shape later |
+| 51 | Paths start at -6 dB, and an empty path passes the sound through | 0 dB, silent empty path | A new split doesn't change the sound or its level, and a dry path needs no units |
+| 52 | Panning keeps the total power equal, 3 dB louder on one side when fully panned | Turning the other side down | Paths don't get quieter as they move apart |
+| 53 | Removing a path removes its units, and the other path joins the chain | Putting all units in series | Two amps in series would be very loud. Undo brings the path back |
 
 ## Risks
 

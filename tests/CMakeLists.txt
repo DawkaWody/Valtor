@@ -19,11 +19,14 @@ add_executable(valtor_unit_tests
     unit/engine/OpenBackCabinetUnitTests.cpp
     unit/engine/OversamplerTests.cpp
     unit/engine/ParametricEqUnitTests.cpp
+    unit/engine/PathMixUnitTests.cpp
     unit/engine/PeakMeterTests.cpp
     unit/engine/PitchDetectorTests.cpp
     unit/engine/PowerAmpTests.cpp
+    unit/engine/RigChainTests.cpp
     unit/engine/RigPlayerTests.cpp
     unit/engine/RoomReverbUnitTests.cpp
+    unit/engine/RoutingTests.cpp
     unit/engine/SampleTapTests.cpp
     unit/engine/SignalPathTests.cpp
     unit/engine/SmoothedValueTests.cpp
@@ -44,6 +47,7 @@ add_executable(valtor_unit_tests
     unit/model/TextFileTests.cpp
     unit/model/RigHistoryTests.cpp
     unit/model/RigStateTests.cpp
+    unit/model/SplitTests.cpp
     unit/support/AllocationGuardTests.cpp)
 target_compile_options(valtor_unit_tests PRIVATE ${VALTOR_STRICT_OPTIONS})
 target_link_libraries(valtor_unit_tests PRIVATE

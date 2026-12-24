@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string_view>
 #include <vector>
 
@@ -14,12 +15,15 @@ namespace valtor::model {
 
 /// What the interface needs to know about a unit in the rig.
 struct UnitInfo {
-    InstanceId instanceId;
-    const engine::UnitDescription* description;
-    bool isBypassed;
+    InstanceId instanceId = 0;
+    const engine::UnitDescription* description = nullptr;
+    /// True for the level and pan at the end of a path. It can't be moved or
+    /// switched off, and is removed together with its path.
+    bool isPathMix = false;
+    bool isBypassed = false;
     std::vector<float> parameters;
     std::string file;
-    bool isFileMissing;
+    bool isFileMissing = false;
     /// One for each knob and a last one for the on/off switch.
     std::vector<int> automationSlots;
 };
@@ -32,13 +36,21 @@ public:
     /// Prepares every unit. Never call this while audio is running.
     void prepare(const engine::ProcessSpec& spec);
 
-    /// Adds a unit before the given position. Returns nothing if the unit id is
-    /// unknown.
-    std::optional<InstanceId> addUnit(std::string_view unitId, int position);
+    /// Adds a unit before the given place. Returns nothing if the unit id or the
+    /// place is unknown.
+    std::optional<InstanceId> addUnit(std::string_view unitId, const engine::Place& place);
+
+    /// Removes a unit. Removing the mix of a path removes the path with its
+    /// units, and the other path becomes part of the series.
     void removeUnit(InstanceId id);
 
-    /// Moves a unit so that it ends up at the given position.
-    void moveUnit(InstanceId id, int position);
+    /// Moves a unit so that it ends up at the given place.
+    void moveUnit(InstanceId id, const engine::Place& place);
+
+    /// Splits the chain around a unit, which goes to the first path, or at the
+    /// end. Returns the mix of the empty second path, or nothing if the unit is
+    /// already on a path.
+    std::optional<InstanceId> addSplit(std::optional<InstanceId> unit);
 
     void setParameter(InstanceId id, int index, float value);
     void setBypassed(InstanceId id, bool shouldBeBypassed);
@@ -54,15 +66,19 @@ public:
     /// Goes back to the unit's built-in sound.
     void clearFile(InstanceId id);
 
+    /// Every unit in playing order, with the mix of each path after its units.
     [[nodiscard]] std::vector<UnitInfo> units() const;
+
+    /// The units and how they are connected.
+    [[nodiscard]] engine::Routing<UnitInfo> layout() const;
 
     /// The highest level after a unit since the last call.
     [[nodiscard]] float takePeak(InstanceId id);
 
-    [[nodiscard]] std::vector<UnitState> state() const;
+    [[nodiscard]] RigUnits state() const;
 
     /// Replaces all units. Units this version doesn't know are left out.
-    void restore(const std::vector<UnitState>& states);
+    void restore(const RigUnits& states);
 
     [[nodiscard]] RigSnapshot snapshot() const;
 
@@ -75,30 +91,31 @@ public:
 
 private:
     struct Entry {
-        InstanceId instanceId;
+        InstanceId instanceId = 0;
         std::shared_ptr<engine::UnitSlot> slot;
         std::string file;
         bool isFileMissing = false;
+        bool isPathMix = false;
     };
 
-    /// Makes a slot that still has to be prepared, or nothing for an unknown id.
-    [[nodiscard]] static std::shared_ptr<engine::UnitSlot>
-    makeSlot(std::string_view unitId, const std::filesystem::path& file, bool& wasFileLoaded);
+    [[nodiscard]] static UnitInfo infoFor(const Entry& entry);
+    /// Whether a unit has this knob or switch.
+    [[nodiscard]] static bool isControl(const Entry* entry, int index);
 
     // All of these expect the mutex to be held.
     [[nodiscard]] Entry* find(InstanceId id);
-    [[nodiscard]] Entry makeEntry(const UnitState& state);
-    [[nodiscard]] static bool isSlotUsed(const std::vector<Entry>& units, int automationSlot);
-    static void applySettings(engine::UnitSlot& slot, const UnitState& state);
-    static void restoreAutomation(
-        engine::UnitSlot& slot, const UnitState& state, const std::vector<Entry>& others
-    );
+    [[nodiscard]] std::optional<engine::Place> placeOf(InstanceId id) const;
+    [[nodiscard]] std::optional<Entry> makeEntry(const UnitState& state);
+    [[nodiscard]] Entry makePathMix(const UnitState& state, int path);
+    void start(Entry& entry, const UnitState& state);
+    [[nodiscard]] bool removePath(InstanceId mixId);
     void replaceSlot(Entry& entry, std::shared_ptr<engine::UnitSlot> slot);
+    [[nodiscard]] engine::SlotRouting slots() const;
     void publish();
 
     engine::RigPlayer& player;
     mutable std::mutex mutex;
-    std::vector<Entry> entries;
+    engine::Routing<Entry> entries;
     std::optional<engine::ProcessSpec> currentSpec;
     InstanceId nextInstanceId = 1;
     std::atomic<int> revision{0};

@@ -14,7 +14,7 @@ namespace valtor::model {
 struct Preset {
     std::string name;
     std::vector<std::string> tags;
-    std::vector<UnitState> units;
+    RigUnits units;
 
     bool operator==(const Preset&) const = default;
 };
