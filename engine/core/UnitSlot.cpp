@@ -79,6 +79,14 @@ bool UnitSlot::loadFile(const std::filesystem::path& file) {
     return unit->loadFile(file);
 }
 
+FileProblem UnitSlot::fileProblem() const noexcept {
+    return unit->fileProblem();
+}
+
+CapturedGear UnitSlot::capturedGear() const noexcept {
+    return unit->capturedGear();
+}
+
 void UnitSlot::prepare(const ProcessSpec& spec) {
     unit->prepare(spec);
     // Nothing is known about the unit's settings now, so all are sent again.
