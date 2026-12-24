@@ -92,6 +92,8 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 | 47 | 128 automation slots, assigned with a button on each unit | Fixed list per unit, right-click menu | As proposed in APP_STRUCTURE.md. A button is easier to find and works from the keyboard |
 | 48 | Presets don't change the input and output level | Store the levels too | Those belong to the guitar and speakers, not to the sound |
 | 49 | Two built-in presets for now, one clean and one overdriven | Six presets | The user found six too similar while there are few effects. More follow with more units |
+| 50 | Microphones are moved with a few filters and short echoes instead of new impulse responses | Build responses on another thread and hand them over | No extra thread, nothing to hand over, and a DAW's fast export matches live playing exactly. The first cabinet is a model, so nothing measured is lost. Recorded cabinets will need another way |
+| 51 | Moving a microphone keeps the loudness the same | Quieter with distance, as in reality | Places can be compared fairly. Each microphone has its own level knob |
 
 ## Risks
 

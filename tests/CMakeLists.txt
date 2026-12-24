@@ -13,6 +13,7 @@ add_executable(valtor_unit_tests
     unit/engine/FeedbackDiodeClipperTests.cpp
     unit/engine/ImpulseResponseTests.cpp
     unit/engine/LevelUnitTests.cpp
+    unit/engine/MicrophoneTests.cpp
     unit/engine/MidPushOverdriveUnitTests.cpp
     unit/engine/MusicalNoteTests.cpp
     unit/engine/NoiseGateUnitTests.cpp
