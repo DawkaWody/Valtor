@@ -1,5 +1,6 @@
 #include "plugin/ValtorProcessor.h"
 #include "standalone/MainWindow.h"
+#include "standalone/SettingsFile.h"
 #include "standalone/StandaloneView.h"
 #include "standalone/audio/AudioSession.h"
 
@@ -9,11 +10,7 @@ namespace valtor::standalone {
 
 namespace {
 
-#if JUCE_WINDOWS
-constexpr auto settingsFolder = "Valtor";
-#else
-constexpr auto settingsFolder = "valtor";
-#endif
+constexpr auto soundKey = "lastSound";
 
 } // namespace
 
@@ -26,14 +23,11 @@ public:
     bool moreThanOneInstanceAllowed() override { return false; }
 
     void initialise(const juce::String& /*commandLine*/) override {
-        juce::PropertiesFile::Options options;
-        options.applicationName = "Valtor";
-        options.filenameSuffix = ".settings";
-        options.folderName = settingsFolder;
-        settings.setStorageParameters(options);
+        settings = openSettings();
 
         processor = std::make_unique<plugin::ValtorProcessor>();
-        session = std::make_unique<AudioSession>(*processor, *settings.getUserSettings());
+        restoreSound();
+        session = std::make_unique<AudioSession>(*processor, *settings);
         window = std::make_unique<MainWindow>(
             getApplicationName(), std::make_unique<StandaloneView>(*processor, *session)
         );
@@ -43,12 +37,24 @@ public:
         // The window uses the session, and the session plays the processor.
         window.reset();
         session.reset();
+        saveSound();
         processor.reset();
-        settings.closeFiles();
+        settings.reset();
     }
 
 private:
-    juce::ApplicationProperties settings;
+    void restoreSound() {
+        const auto json = settings->getValue(soundKey).toStdString();
+        processor->setStateInformation(json.data(), static_cast<int>(json.size()));
+    }
+
+    void saveSound() {
+        juce::MemoryBlock json;
+        processor->getStateInformation(json);
+        settings->setValue(soundKey, json.toString());
+    }
+
+    std::unique_ptr<juce::PropertiesFile> settings;
     std::unique_ptr<plugin::ValtorProcessor> processor;
     std::unique_ptr<AudioSession> session;
     std::unique_ptr<MainWindow> window;

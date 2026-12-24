@@ -3,12 +3,37 @@ include(Catch)
 # Engine and model tests. They link no JUCE, which proves the separation.
 add_executable(valtor_unit_tests
     support/AllocationGuard.cpp
+    unit/engine/BiquadTests.cpp
+    unit/engine/ConvolverTests.cpp
     unit/engine/DecibelsTests.cpp
+    unit/engine/DelayLineTests.cpp
+    unit/engine/DigitalDelayUnitTests.cpp
+    unit/engine/DotProductTests.cpp
+    unit/engine/FeedbackDiodeClipperTests.cpp
+    unit/engine/ImpulseResponseTests.cpp
+    unit/engine/LevelUnitTests.cpp
+    unit/engine/MidPushOverdriveUnitTests.cpp
+    unit/engine/MusicalNoteTests.cpp
+    unit/engine/NoiseGateUnitTests.cpp
+    unit/engine/OpenBackCabinetUnitTests.cpp
+    unit/engine/OversamplerTests.cpp
+    unit/engine/ParametricEqUnitTests.cpp
     unit/engine/PeakMeterTests.cpp
+    unit/engine/PitchDetectorTests.cpp
+    unit/engine/PowerAmpTests.cpp
+    unit/engine/RigPlayerTests.cpp
+    unit/engine/RoomReverbUnitTests.cpp
+    unit/engine/SampleTapTests.cpp
     unit/engine/SignalPathTests.cpp
     unit/engine/SmoothedValueTests.cpp
+    unit/engine/SparklingCleanAmpUnitTests.cpp
+    unit/engine/ToneStackTests.cpp
+    unit/engine/TriodeStageTests.cpp
     unit/engine/UnitContractTests.cpp
-    unit/engine/LevelUnitTests.cpp
+    unit/engine/UnitSlotTests.cpp
+    unit/engine/WavReaderTests.cpp
+    unit/model/DefaultRigTests.cpp
+    unit/model/RigControllerTests.cpp
     unit/model/RigStateTests.cpp
     unit/support/AllocationGuardTests.cpp)
 target_compile_options(valtor_unit_tests PRIVATE ${VALTOR_STRICT_OPTIONS})
@@ -16,10 +41,23 @@ target_link_libraries(valtor_unit_tests PRIVATE
     valtor_engine valtor_model Catch2::Catch2WithMain)
 catch_discover_tests(valtor_unit_tests DISCOVERY_MODE PRE_TEST)
 
+if(NOT VALTOR_BUILD_APP)
+    return()
+endif()
+
 # Tests of the plugin processor and interface, which need JUCE.
 juce_add_console_app(valtor_app_tests)
 valtor_add_strict_sources(valtor_app_tests
+    app/ChainStripTests.cpp
+    ../standalone/SettingsFile.cpp
+    ../standalone/audio/SafeDeviceManager.cpp
+    ../standalone/audio/SafePlayback.cpp
     app/Main.cpp
+    app/SafeDeviceManagerTests.cpp
+    app/SafePlaybackTests.cpp
+    app/SettingsFileTests.cpp
+    app/TunerViewTests.cpp
+    app/UnitEditorTests.cpp
     app/ValtorEditorTests.cpp
     app/ValtorProcessorTests.cpp)
 # Sends failed JUCE assertions to the logger in app/Main.cpp, in release builds too.

@@ -1,0 +1,199 @@
+#include "engine/units/drive/MidPushOverdriveUnit.h"
+
+#include "engine/dsp/Taper.h"
+
+#include <algorithm>
+#include <array>
+
+namespace valtor::engine {
+
+namespace {
+
+constexpr std::array<std::string_view, 5> tags{"overdrive", "mids", "soft clip", "boost", "blues"};
+
+constexpr ParameterDescription
+knob(std::string_view id, std::string_view name, float defaultValue) noexcept {
+    return {
+        .id = id,
+        .name = name,
+        .unitOfMeasure = "",
+        .minimum = 0.0F,
+        .maximum = 10.0F,
+        .defaultValue = defaultValue,
+    };
+}
+
+constexpr std::array parameters{
+    knob("drive", "Drive", 5.0F),
+    knob("tone", "Tone", 5.0F),
+    // Pushes the amp. At 5, a clean amp with scooped mids would get quieter.
+    knob("level", "Level", 7.0F),
+};
+
+constexpr UnitDescription midPushDescription{
+    .id = "drive.midPushOverdrive",
+    .name = "Mid-push Overdrive",
+    .category = UnitCategory::drive,
+    .soundHint = "Smooth, singing overdrive with tight bass. Helps solos cut through.",
+    .circuitHint = "Based on late 1970s op-amp overdrives with diodes in the feedback loop.",
+    .tags = tags,
+    .parameters = parameters,
+};
+
+/// Bass below 720 Hz gets less and less gain, so it stays out of the clipping.
+constexpr FeedbackClipperParts clipperParts{
+    .groundOhms = 4.7e3,
+    .groundFarads = 47e-9,
+    .feedbackFarads = 51e-12,
+};
+constexpr double minimumDriveOhms = 51e3;
+constexpr double drivePotOhms = 500e3;
+
+/// Volts at the pedal input for a full-scale signal, the same as in the amps.
+constexpr double inputVoltsAtFullScale = 1.0;
+/// Makes level 5 about as loud as the bypassed signal.
+constexpr double outputLevel = 0.9;
+
+constexpr float knobRange = 10.0F;
+constexpr double driveTaper = 0.3;
+constexpr double levelTaper = 0.25;
+constexpr double outputCapacitorFrequency = 10.0;
+
+/// Samples between two updates of the tone filter.
+constexpr int controlInterval = 16;
+
+float driveKnobToOhms(float knobValue) noexcept {
+    const double share = audioTaper(knobValue / knobRange, driveTaper);
+    return static_cast<float>(minimumDriveOhms + drivePotOhms * share);
+}
+
+float levelKnobToGain(float knobValue) noexcept {
+    return static_cast<float>(outputLevel * audioTaper(knobValue / knobRange, levelTaper));
+}
+
+/// The tone stage: a low-pass filter, then an op-amp whose tone pot sends treble
+/// either to ground (position 0) or into the feedback loop, which boosts it
+/// (position 1). Worked out from the circuit and turned into a digital filter
+/// with the bilinear transform.
+BiquadCoefficients toneCoefficients(double sampleRate, double position) noexcept {
+    constexpr double seriesOhms = 1e3;
+    constexpr double biasOhms = 10e3;
+    constexpr double feedbackOhms = 1e3;
+    constexpr double potOhms = 20e3;
+    constexpr double wiperOhms = 220.0;
+    constexpr double farads = 220e-9; // Both capacitors.
+
+    // Analogue filter: (1 + n1 s) / (d0 + d1 s + d2 s^2)
+    const double wiperSeconds = farads * (wiperOhms + position * (1.0 - position) * potOhms);
+    const double seriesSeconds = farads * seriesOhms;
+    constexpr double d0 = 1.0 + seriesOhms / biasOhms;
+    const double n1 = wiperSeconds + position * farads * feedbackOhms;
+    const double d1 = d0 * wiperSeconds + seriesSeconds + (1.0 - position) * seriesSeconds;
+    const double d2 = seriesSeconds * wiperSeconds;
+
+    const double k = 2.0 * sampleRate;
+    const double a0 = d0 + d1 * k + d2 * k * k;
+    return {
+        .b0 = (1.0 + n1 * k) / a0,
+        .b1 = 2.0 / a0,
+        .b2 = (1.0 - n1 * k) / a0,
+        .a1 = 2.0 * (d0 - d2 * k * k) / a0,
+        .a2 = (d0 - d1 * k + d2 * k * k) / a0,
+    };
+}
+
+} // namespace
+
+MidPushOverdriveUnit::Channel::Channel() noexcept
+    : clipper(clipperParts) {}
+
+MidPushOverdriveUnit::MidPushOverdriveUnit() noexcept
+    : driveOhms(driveKnobToOhms(parameters[drive].defaultValue))
+    , levelGain(levelKnobToGain(parameters[level].defaultValue))
+    , tonePosition(parameters[tone].defaultValue / knobRange) {}
+
+const UnitDescription& MidPushOverdriveUnit::staticDescription() noexcept {
+    return midPushDescription;
+}
+
+const UnitDescription& MidPushOverdriveUnit::description() const noexcept {
+    return midPushDescription;
+}
+
+void MidPushOverdriveUnit::prepare(const ProcessSpec& spec) {
+    oversampledRate = spec.sampleRate * Oversampler::factor;
+    channels.assign(static_cast<std::size_t>(spec.numChannels), {});
+    for (auto& channel : channels) {
+        channel.clipper.prepare(oversampledRate);
+        channel.outputCapacitor.prepare(oversampledRate, outputCapacitorFrequency);
+    }
+    driveOhms.prepare(spec.sampleRate);
+    levelGain.prepare(spec.sampleRate);
+    tonePosition.prepare(spec.sampleRate / controlInterval);
+    reset();
+}
+
+void MidPushOverdriveUnit::reset() noexcept {
+    driveOhms.reset();
+    levelGain.reset();
+    tonePosition.reset();
+    for (auto& channel : channels) {
+        channel.oversampler.reset();
+        channel.clipper.reset();
+        channel.toneFilter.reset();
+        channel.outputCapacitor.reset();
+    }
+    applyTone();
+    samplesUntilControl = 0;
+}
+
+void MidPushOverdriveUnit::setParameter(int index, float value) noexcept {
+    if (index < 0 || index >= static_cast<int>(parameters.size())) {
+        return;
+    }
+    const auto& range = parameters[static_cast<std::size_t>(index)];
+    const float knobValue = std::clamp(value, range.minimum, range.maximum);
+    if (index == Parameter::drive) {
+        driveOhms.setTarget(driveKnobToOhms(knobValue));
+    } else if (index == Parameter::tone) {
+        tonePosition.setTarget(knobValue / knobRange);
+    } else {
+        levelGain.setTarget(levelKnobToGain(knobValue));
+    }
+}
+
+void MidPushOverdriveUnit::process(AudioBlock block) noexcept {
+    for (std::size_t sample = 0; sample < static_cast<std::size_t>(block.numSamples()); ++sample) {
+        if (samplesUntilControl == 0) {
+            samplesUntilControl = controlInterval;
+            if (tonePosition.isRamping()) {
+                static_cast<void>(tonePosition.next());
+                applyTone();
+            }
+        }
+        --samplesUntilControl;
+
+        const double feedbackOhms = driveOhms.next();
+        const double gain = levelGain.next();
+        for (int index = 0; index < block.numChannels(); ++index) {
+            auto& channel = channels[static_cast<std::size_t>(index)];
+            float& audio = block.channel(index)[sample];
+            channel.clipper.setFeedbackOhms(feedbackOhms);
+            auto oversampled = channel.oversampler.upsample(inputVoltsAtFullScale * audio);
+            for (double& value : oversampled) {
+                value = channel.toneFilter.process(channel.clipper.process(value));
+                value = channel.outputCapacitor.process(value);
+            }
+            audio = static_cast<float>(gain * channel.oversampler.downsample(oversampled));
+        }
+    }
+}
+
+void MidPushOverdriveUnit::applyTone() noexcept {
+    const auto coefficients = toneCoefficients(oversampledRate, tonePosition.value());
+    for (auto& channel : channels) {
+        channel.toneFilter.setCoefficients(coefficients);
+    }
+}
+
+} // namespace valtor::engine

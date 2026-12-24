@@ -86,6 +86,8 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 | 41 | GitHub with automatic builds | Codeberg or GitLab, local only | Linux and Windows are checked on every change |
 | 42 | Claude writes most of the code | User writes C++ | Strong automated tests and documentation are required |
 | 43 | Windows tested on the user's own machine | Virtual machine, automatic builds only | ASIO and latency can be tested on real hardware |
+| 44 | First amp is a clean one | Crunch or high-gain amp | Chosen by the user. It also shows the effects clearly |
+| 45 | JUCE's WASAPI low latency mode is not offered | Offer every mode | It played loud distorted noise on the user's UCG102, cause unknown. On that device exclusive mode ran cleanly at 144 samples with 13 ms, which the user accepts although the target is 10 ms. ASIO4ALL still crackles there |
 
 ## Risks
 
@@ -98,7 +100,7 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 ## Open questions
 
 ### Before building the sound content
-- Will cabinet data be recorded, sourced from open collections or modelled?
+- Will cabinet data be recorded, sourced from open collections or modelled? The first cabinet is modelled for now, because no freely licensed recording of a full-size American open-back cabinet was found
 - Which audio interface and real gear are available for testing captures?
 - Which 10 amps, 20 cabinets and 50+ effects make the final list?
 

@@ -1,0 +1,4 @@
+# Test code checks optionals with REQUIRE, which the analyser doesn't understand.
+# Random numbers must be the same in every run, so their seeds are constant.
+InheritParentConfig: true
+Checks: '-bugprone-unchecked-optional-access,-bugprone-random-generator-seed'

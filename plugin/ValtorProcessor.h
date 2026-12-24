@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/core/SignalPath.h"
+#include "model/rig/RigController.h"
 #include "model/rig/RigState.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -14,9 +15,16 @@ public:
 
     [[nodiscard]] juce::AudioProcessorValueTreeState& parameterState() { return parameters; }
 
+    [[nodiscard]] model::RigController& rigController() { return rig; }
+
+    /// Tells the DAW that the project has unsaved changes.
+    void notifyRigEdited();
+
     [[nodiscard]] engine::PeakMeter& inputMeter() { return signalPath.inputMeter(); }
 
     [[nodiscard]] engine::PeakMeter& outputMeter() { return signalPath.outputMeter(); }
+
+    [[nodiscard]] const engine::SampleTap& inputTap() const { return signalPath.inputTap(); }
 
     void prepareToPlay(double sampleRate, int maximumBlockSize) override;
 
@@ -62,6 +70,7 @@ private:
     const std::atomic<float>& inputLevelDb;
     const std::atomic<float>& outputLevelDb;
     engine::SignalPath signalPath;
+    model::RigController rig{signalPath.rig()};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ValtorProcessor)
 };

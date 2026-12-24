@@ -1,0 +1,98 @@
+#include "engine/core/UnitSlot.h"
+#include "tests/support/AllocationGuard.h"
+#include "tests/support/TestAudio.h"
+#include "tests/support/TestUnit.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+using valtor::engine::ProcessSpec;
+using valtor::engine::UnitSlot;
+using valtor::tests::AllocationGuard;
+using valtor::tests::TestAudio;
+using valtor::tests::TestUnit;
+
+namespace {
+
+constexpr int blockSize = 64;
+constexpr ProcessSpec spec{.sampleRate = 48000.0, .maximumBlockSize = blockSize, .numChannels = 2};
+
+/// Plays constant sound for long enough to finish any fade. Returns the largest
+/// step between neighbouring samples and the last sample.
+struct PlayResult {
+    float largestStep = 0.0F;
+    float lastSample = 0.0F;
+};
+
+PlayResult play(UnitSlot& slot, float previous) {
+    PlayResult result{.lastSample = previous};
+    for (int i = 0; i < 20; ++i) {
+        TestAudio audio{2, blockSize, 1.0F};
+        slot.process(audio.block());
+        for (const float sample : audio.channel(0)) {
+            const float step = std::abs(sample - result.lastSample);
+            result.largestStep = std::max(result.largestStep, step);
+            result.lastSample = sample;
+        }
+    }
+    return result;
+}
+
+} // namespace
+
+TEST_CASE("UnitSlot starts with its settings applied", "[engine][core]") {
+    UnitSlot slot{std::make_unique<TestUnit>()};
+    slot.setParameter(TestUnit::gain, 3.0F);
+    slot.prepare(spec);
+    TestAudio audio{2, blockSize, 1.0F};
+
+    slot.process(audio.block());
+
+    CHECK(audio.channel(0).front() == 3.0F);
+}
+
+TEST_CASE("UnitSlot fades smoothly in and out of bypass", "[engine][core]") {
+    UnitSlot slot{std::make_unique<TestUnit>()};
+    slot.setParameter(TestUnit::gain, 3.0F);
+    slot.prepare(spec);
+
+    slot.setBypassed(true);
+    const auto off = play(slot, 3.0F);
+    slot.setBypassed(false);
+    const auto on = play(slot, 1.0F);
+
+    CHECK(off.lastSample == 1.0F);
+    CHECK(off.largestStep < 0.01F);
+    CHECK(on.lastSample == 3.0F);
+    CHECK(on.largestStep < 0.01F);
+}
+
+TEST_CASE("UnitSlot saves work while bypassed and resets when switched on", "[engine][core]") {
+    auto owned = std::make_unique<TestUnit>();
+    const auto& unit = *owned;
+    UnitSlot slot{std::move(owned)};
+    slot.setBypassed(true);
+    slot.prepare(spec);
+    const int resetsBefore = unit.resetCount;
+
+    play(slot, 1.0F);
+    const int processedWhileBypassed = unit.processCount;
+    slot.setBypassed(false);
+    play(slot, 1.0F);
+
+    CHECK(processedWhileBypassed == 0);
+    CHECK(unit.resetCount == resetsBefore + 1);
+}
+
+TEST_CASE("UnitSlot does not allocate while processing", "[engine][core][realtime]") {
+    UnitSlot slot{std::make_unique<TestUnit>()};
+    slot.prepare(spec);
+    TestAudio audio{2, blockSize, 1.0F};
+
+    const AllocationGuard guard;
+    slot.setParameter(TestUnit::gain, 2.0F);
+    slot.setBypassed(true);
+    slot.process(audio.block());
+    const int allocations = guard.allocationCount();
+
+    CHECK(allocations == 0);
+}

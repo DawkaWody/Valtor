@@ -36,6 +36,7 @@ bool supports(
 
 TEST_CASE("ValtorProcessor passes a mono guitar to both outputs", "[app][processor]") {
     ValtorProcessor processor;
+    processor.rigController().restore({});
     processor.prepareToPlay(48000.0, blockSize);
     juce::AudioBuffer<float> buffer{2, blockSize};
     buffer.clear();
@@ -50,6 +51,7 @@ TEST_CASE("ValtorProcessor passes a mono guitar to both outputs", "[app][process
 
 TEST_CASE("ValtorProcessor uses its saved levels from the first sample", "[app][processor]") {
     ValtorProcessor processor;
+    processor.rigController().restore({});
     setLevel(processor, ids::inputLevel, -20.0F);
     processor.prepareToPlay(48000.0, blockSize);
     juce::AudioBuffer<float> buffer{2, blockSize};
@@ -73,6 +75,23 @@ TEST_CASE("ValtorProcessor restores its state from a DAW project", "[app][proces
 
     CHECK_THAT(level(restored, ids::inputLevel), WithinAbs(-12.0, 0.01));
     CHECK_THAT(level(restored, ids::outputLevel), WithinAbs(3.0, 0.01));
+}
+
+TEST_CASE("ValtorProcessor restores its rig from a DAW project", "[app][processor]") {
+    ValtorProcessor saved;
+    saved.rigController().restore({
+        {.unitId = "utility.level",
+         .isBypassed = true,
+         .parameters = {{"level", -6.0F}},
+         .file = {}},
+    });
+    juce::MemoryBlock data;
+    saved.getStateInformation(data);
+
+    ValtorProcessor restored;
+    restored.setStateInformation(data.getData(), static_cast<int>(data.getSize()));
+
+    CHECK(restored.rigController().state() == saved.rigController().state());
 }
 
 TEST_CASE("ValtorProcessor keeps its sound when given damaged state", "[app][processor]") {

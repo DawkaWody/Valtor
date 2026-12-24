@@ -1,7 +1,42 @@
 # The sound engine. It must not depend on JUCE.
 valtor_add_library(valtor_engine
+    amp/PowerAmp.cpp
+    amp/ToneStack.cpp
+    amp/TriodeCurve.cpp
+    amp/TriodeStage.cpp
+    analysis/MusicalNote.cpp
     analysis/PeakMeter.cpp
+    analysis/PitchDetector.cpp
+    analysis/SampleTap.cpp
+    cab/ImpulseResponse.cpp
+    cab/WavReader.cpp
+    core/RigPlayer.cpp
     core/SignalPath.cpp
+    core/UnitSlot.cpp
+    dsp/AllpassDiffuser.cpp
+    dsp/Biquad.cpp
+    dsp/Convolver.cpp
+    dsp/DelayLine.cpp
+    dsp/DelayTimeFade.cpp
+    dsp/DotProduct.cpp
+    dsp/FeedbackDelayNetwork.cpp
+    dsp/FeedbackDiodeClipper.cpp
+    dsp/Oversampler.cpp
     dsp/SmoothedValue.cpp
     units/UnitRegistry.cpp
+    units/amp/SparklingCleanAmpUnit.cpp
+    units/cabinet/OpenBackCabinetUnit.cpp
+    units/delay/DigitalDelayUnit.cpp
+    units/drive/MidPushOverdriveUnit.cpp
+    units/dynamics/NoiseGateUnit.cpp
+    units/eq/ParametricEqUnit.cpp
+    units/reverb/RoomReverbUnit.cpp
     units/utility/LevelUnit.cpp)
+
+# This one small loop dominates the load of a cabinet. Without optimisation it
+# takes half a processor core, so a debug build could not play in real time.
+# Visual Studio cannot combine optimisation with the runtime checks of its debug
+# builds.
+if(NOT MSVC)
+    set_source_files_properties(dsp/DotProduct.cpp PROPERTIES COMPILE_OPTIONS "-O3")
+endif()

@@ -7,45 +7,69 @@ namespace valtor::ui {
 
 namespace {
 
-constexpr int margin = 16;
-constexpr int labelHeight = 24;
-constexpr int meterWidth = 12;
-constexpr int valueWidth = 90;
-constexpr int valueHeight = 24;
-constexpr int maximumControlSize = 300;
-constexpr int meterUpdatesPerSecond = 30;
+constexpr int margin = 12;
+constexpr int levelsHeight = 110;
+constexpr int levelsWidth = 110;
+constexpr int chainHeight = 110;
+constexpr int tunerWidth = 360;
+constexpr int updatesPerSecond = 30;
 
 } // namespace
 
 MainView::MainView(
     juce::AudioProcessorValueTreeState& parameters,
-    engine::PeakMeter& inputPeakMeter,
-    engine::PeakMeter& outputPeakMeter
+    model::RigController& rigController,
+    const SoundSources& sources
 )
-    : inputPeak(inputPeakMeter)
-    , outputPeak(outputPeakMeter) {
-    addControl(input, TRANS("Input"), parameters, model::parameter_ids::inputLevel);
-    addControl(output, TRANS("Output"), parameters, model::parameter_ids::outputLevel);
-    startTimerHz(meterUpdatesPerSecond);
+    : rig(rigController)
+    , shownRevision(rigController.structureRevision())
+    , input(TRANS("Input"), parameters, model::parameter_ids::inputLevel, sources.inputPeak)
+    , output(TRANS("Output"), parameters, model::parameter_ids::outputLevel, sources.outputPeak)
+    , tuner(sources.tuner)
+    , chain(rigController)
+    , unitEditor(rigController) {
+    chain.onSelectionChanged = [this] { showSelectedUnit(); };
+    chain.onEdited = [this] { notifyEdited(); };
+    unitEditor.onEdited = [this] { notifyEdited(); };
+    addAndMakeVisible(input);
+    addAndMakeVisible(output);
+    addAndMakeVisible(tuner);
+    addAndMakeVisible(chain);
+    addAndMakeVisible(unitEditor);
+    showSelectedUnit();
+    startTimerHz(updatesPerSecond);
 }
 
-void MainView::addControl(
-    LevelControl& control,
-    const juce::String& name,
-    juce::AudioProcessorValueTreeState& parameters,
-    const juce::String& parameterId
-) {
-    control.label.setText(name, juce::dontSendNotification);
-    control.label.setJustificationType(juce::Justification::centred);
-    control.knob.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-    control.knob.setTextBoxStyle(juce::Slider::TextBoxBelow, false, valueWidth, valueHeight);
-    control.knob.setTitle(name);
-    addAndMakeVisible(control.label);
-    addAndMakeVisible(control.knob);
-    addAndMakeVisible(control.meter);
-    control.attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
-        parameters, parameterId, control.knob
-    );
+void MainView::showSelectedUnit() {
+    for (const auto& unit : rig.units()) {
+        if (unit.instanceId == chain.selectedUnit()) {
+            unitEditor.show(unit);
+            return;
+        }
+    }
+    unitEditor.show(std::nullopt);
+}
+
+void MainView::showRig() {
+    shownRevision = rig.structureRevision();
+    chain.refresh();
+}
+
+void MainView::notifyEdited() const {
+    if (onRigEdited) {
+        onRigEdited();
+    }
+}
+
+void MainView::timerCallback() {
+    // Rebuilding here, and not where the change was made, means that no control
+    // is deleted while it is still handling the click that caused the change.
+    if (rig.structureRevision() != shownRevision) {
+        showRig();
+    }
+    input.updateMeter();
+    output.updateMeter();
+    chain.updateTiles();
 }
 
 void MainView::paint(juce::Graphics& graphics) {
@@ -54,23 +78,16 @@ void MainView::paint(juce::Graphics& graphics) {
 
 void MainView::resized() {
     auto area = getLocalBounds().reduced(margin);
-    layOut(input, area.removeFromLeft(area.getWidth() / 2).reduced(margin));
-    layOut(output, area.reduced(margin));
-}
-
-void MainView::layOut(LevelControl& control, juce::Rectangle<int> area) {
-    area = area.withSizeKeepingCentre(
-        juce::jmin(area.getWidth(), maximumControlSize),
-        juce::jmin(area.getHeight(), maximumControlSize)
-    );
-    control.label.setBounds(area.removeFromTop(labelHeight));
-    control.meter.setBounds(area.removeFromRight(meterWidth));
-    control.knob.setBounds(area);
-}
-
-void MainView::timerCallback() {
-    input.meter.update(inputPeak.takePeak());
-    output.meter.update(outputPeak.takePeak());
+    auto levels = area.removeFromTop(levelsHeight);
+    input.setBounds(levels.removeFromLeft(levelsWidth));
+    output.setBounds(levels.removeFromRight(levelsWidth));
+    tuner.setBounds(levels.withSizeKeepingCentre(
+        juce::jmin(tunerWidth, levels.getWidth() - 2 * margin), levelsHeight
+    ));
+    area.removeFromTop(margin);
+    chain.setBounds(area.removeFromTop(chainHeight));
+    area.removeFromTop(margin);
+    unitEditor.setBounds(area);
 }
 
 } // namespace valtor::ui

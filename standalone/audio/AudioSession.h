@@ -1,5 +1,8 @@
 #pragma once
 
+#include "standalone/audio/SafeDeviceManager.h"
+#include "standalone/audio/SafePlayback.h"
+
 #include <juce_audio_utils/juce_audio_utils.h>
 
 namespace valtor::standalone {
@@ -18,9 +21,9 @@ public:
 
     [[nodiscard]] juce::AudioDeviceManager& deviceManager() { return devices; }
 
-    void setSoundOn(bool shouldBeOn);
+    [[nodiscard]] SafePlayback& playback() { return safePlayback; }
 
-    /// Device, sample rate, buffer size and the delay reported by the driver.
+    /// Problems first, then device, sample rate, buffer size and the delay reported by the driver.
     [[nodiscard]] juce::String statusText() const;
 
 private:
@@ -29,9 +32,10 @@ private:
 
     juce::AudioProcessor& processor;
     juce::PropertiesFile& settings;
-    juce::AudioDeviceManager devices;
+    SafeDeviceManager devices;
     juce::AudioProcessorPlayer player;
     juce::String openError;
+    SafePlayback safePlayback;
 };
 
 } // namespace valtor::standalone

@@ -1,0 +1,119 @@
+#include "engine/core/UnitSlot.h"
+
+#include <algorithm>
+#include <cassert>
+
+namespace valtor::engine {
+
+UnitSlot::UnitSlot(std::unique_ptr<Unit> unitToOwn)
+    : unit(std::move(unitToOwn))
+    , parameters(unit->description().parameters.size()) {
+    for (std::size_t i = 0; i < parameters.size(); ++i) {
+        parameters[i].store(unit->description().parameters[i].defaultValue);
+    }
+}
+
+const UnitDescription& UnitSlot::description() const noexcept {
+    return unit->description();
+}
+
+void UnitSlot::setParameter(int index, float value) noexcept {
+    assert(index >= 0 && index < static_cast<int>(parameters.size()));
+    const auto position = static_cast<std::size_t>(index);
+    const auto& range = description().parameters[position];
+    parameters[position].store(
+        std::clamp(value, range.minimum, range.maximum), std::memory_order_relaxed
+    );
+}
+
+float UnitSlot::parameter(int index) const noexcept {
+    assert(index >= 0 && index < static_cast<int>(parameters.size()));
+    return parameters[static_cast<std::size_t>(index)].load(std::memory_order_relaxed);
+}
+
+void UnitSlot::setBypassed(bool shouldBeBypassed) noexcept {
+    bypassed.store(shouldBeBypassed, std::memory_order_relaxed);
+}
+
+bool UnitSlot::isBypassed() const noexcept {
+    return bypassed.load(std::memory_order_relaxed);
+}
+
+int UnitSlot::latencySamples() const noexcept {
+    return unit->latencySamples();
+}
+
+bool UnitSlot::loadFile(const std::filesystem::path& file) {
+    return unit->loadFile(file);
+}
+
+void UnitSlot::prepare(const ProcessSpec& spec) {
+    unit->prepare(spec);
+    // Nothing is known about the unit's settings now, so all are sent again.
+    appliedParameters.clear();
+    appliedParameters.reserve(parameters.size());
+    for (std::size_t i = 0; i < parameters.size(); ++i) {
+        appliedParameters.push_back(parameters[i].load(std::memory_order_relaxed));
+        unit->setParameter(static_cast<int>(i), appliedParameters.back());
+    }
+    unit->reset();
+
+    dryAudio.assign(
+        static_cast<std::size_t>(spec.numChannels),
+        std::vector<float>(static_cast<std::size_t>(spec.maximumBlockSize))
+    );
+    effectAmount.setTarget(isBypassed() ? 0.0F : 1.0F);
+    effectAmount.prepare(spec.sampleRate);
+}
+
+void UnitSlot::process(AudioBlock block) noexcept {
+    const bool wasSilent = effectAmount.value() == 0.0F && !effectAmount.isRamping();
+    effectAmount.setTarget(isBypassed() ? 0.0F : 1.0F);
+
+    if (effectAmount.isRamping()) {
+        if (wasSilent) {
+            applyChangedParameters();
+            unit->reset(); // Drops sound left over from before the bypass.
+        }
+        processWithFade(block);
+    } else if (!wasSilent) {
+        applyChangedParameters();
+        unit->process(block);
+    }
+
+    for (int channel = 0; channel < block.numChannels(); ++channel) {
+        peakMeter.push(block.channel(channel));
+    }
+}
+
+void UnitSlot::applyChangedParameters() noexcept {
+    for (std::size_t i = 0; i < parameters.size(); ++i) {
+        const float value = parameters[i].load(std::memory_order_relaxed);
+        if (value != appliedParameters[i]) {
+            appliedParameters[i] = value;
+            unit->setParameter(static_cast<int>(i), value);
+        }
+    }
+}
+
+void UnitSlot::processWithFade(AudioBlock block) noexcept {
+    for (int channel = 0; channel < block.numChannels(); ++channel) {
+        std::ranges::copy(
+            block.channel(channel), dryAudio[static_cast<std::size_t>(channel)].begin()
+        );
+    }
+
+    applyChangedParameters();
+    unit->process(block);
+
+    for (std::size_t sample = 0; sample < static_cast<std::size_t>(block.numSamples()); ++sample) {
+        const float amount = effectAmount.next();
+        for (int channel = 0; channel < block.numChannels(); ++channel) {
+            const float dry = dryAudio[static_cast<std::size_t>(channel)][sample];
+            float& output = block.channel(channel)[sample];
+            output = dry + amount * (output - dry);
+        }
+    }
+}
+
+} // namespace valtor::engine

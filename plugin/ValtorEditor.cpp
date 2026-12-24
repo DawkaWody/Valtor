@@ -4,10 +4,10 @@ namespace valtor::plugin {
 
 namespace {
 
-constexpr int defaultWidth = 640;
-constexpr int defaultHeight = 360;
-constexpr int minimumWidth = 420;
-constexpr int minimumHeight = 260;
+constexpr int defaultWidth = 920;
+constexpr int defaultHeight = 580;
+constexpr int minimumWidth = 640;
+constexpr int minimumHeight = 500;
 constexpr int maximumWidth = 3840;
 constexpr int maximumHeight = 2160;
 
@@ -17,10 +17,17 @@ ValtorEditor::ValtorEditor(ValtorProcessor& valtorProcessor)
     : AudioProcessorEditor(valtorProcessor)
     , view(
           valtorProcessor.parameterState(),
-          valtorProcessor.inputMeter(),
-          valtorProcessor.outputMeter()
+          valtorProcessor.rigController(),
+          {
+              .inputPeak = valtorProcessor.inputMeter(),
+              .outputPeak = valtorProcessor.outputMeter(),
+              .tuner = {.samples = valtorProcessor.inputTap(), .sampleRate = [&valtorProcessor] {
+                            return valtorProcessor.getSampleRate();
+                        }},
+          }
       ) {
     setLookAndFeel(&lookAndFeel);
+    view.onRigEdited = [&valtorProcessor] { valtorProcessor.notifyRigEdited(); };
     addAndMakeVisible(view);
     setResizable(true, true);
     setResizeLimits(minimumWidth, minimumHeight, maximumWidth, maximumHeight);

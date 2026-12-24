@@ -18,7 +18,10 @@ public:
 private:
     void logMessage(const juce::String& message) override {
         std::cerr << message << '\n';
-        if (message.contains("Assertion failure")) {
+        // Build servers have no MIDI system, which JUCE opens with every audio
+        // device manager. Valtor doesn't use MIDI.
+        const bool isMissingMidi = message.contains("juce_Midi_linux.cpp");
+        if (message.contains("Assertion failure") && !isMissingMidi) {
             hasFailed = true;
         }
     }

@@ -10,8 +10,8 @@ constexpr int barHeight = 40;
 constexpr int barPadding = 6;
 constexpr int soundButtonWidth = 110;
 constexpr int settingsButtonWidth = 130;
-constexpr int defaultWidth = 860;
-constexpr int defaultHeight = 440;
+constexpr int defaultWidth = 920;
+constexpr int defaultHeight = 620;
 
 } // namespace
 
@@ -21,7 +21,10 @@ StandaloneView::StandaloneView(juce::AudioProcessor& processor, AudioSession& au
     setLookAndFeel(&lookAndFeel);
 
     soundButton.setButtonText(TRANS("Sound on"));
-    soundButton.onClick = [this] { session.setSoundOn(soundButton.getToggleState()); };
+    soundButton.onClick = [this] {
+        session.playback().setSoundOn(soundButton.getToggleState());
+        updateStatus();
+    };
     settingsButton.setButtonText(TRANS("Audio settings"));
     settingsButton.onClick = [this] { showAudioSettings(); };
     status.setMinimumHorizontalScale(0.7F);
@@ -32,13 +35,15 @@ StandaloneView::StandaloneView(juce::AudioProcessor& processor, AudioSession& au
     addAndMakeVisible(*editor);
 
     session.deviceManager().addChangeListener(this);
+    session.playback().onDevicesChecked = [this] { updateStatus(); };
     updateStatus();
     setSize(defaultWidth, defaultHeight);
 }
 
 StandaloneView::~StandaloneView() {
     session.deviceManager().removeChangeListener(this);
-    session.setSoundOn(false);
+    session.playback().onDevicesChecked = nullptr;
+    session.playback().setSoundOn(false);
     editor->processor.editorBeingDeleted(editor.get());
     setLookAndFeel(nullptr);
 }
@@ -61,6 +66,7 @@ void StandaloneView::changeListenerCallback(juce::ChangeBroadcaster* /*source*/)
 }
 
 void StandaloneView::updateStatus() {
+    soundButton.setToggleState(session.playback().isSoundOn(), juce::dontSendNotification);
     status.setText(session.statusText(), juce::dontSendNotification);
 }
 

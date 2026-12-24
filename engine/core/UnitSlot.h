@@ -1,0 +1,57 @@
+#pragma once
+
+#include "engine/analysis/PeakMeter.h"
+#include "engine/core/Unit.h"
+#include "engine/dsp/SmoothedValue.h"
+
+#include <atomic>
+#include <memory>
+#include <vector>
+
+namespace valtor::engine {
+
+/// A unit placed in a rig, with its settings and click-free bypass.
+///
+/// Settings may be changed from any thread while audio is running.
+class UnitSlot {
+public:
+    explicit UnitSlot(std::unique_ptr<Unit> unitToOwn);
+
+    [[nodiscard]] const UnitDescription& description() const noexcept;
+
+    void setParameter(int index, float value) noexcept;
+    [[nodiscard]] float parameter(int index) const noexcept;
+
+    void setBypassed(bool shouldBeBypassed) noexcept;
+    [[nodiscard]] bool isBypassed() const noexcept;
+
+    /// The level after this unit.
+    [[nodiscard]] PeakMeter& meter() noexcept { return peakMeter; }
+
+    [[nodiscard]] int latencySamples() const noexcept;
+
+    /// Never call this while audio is running through the slot.
+    [[nodiscard]] bool loadFile(const std::filesystem::path& file);
+
+    /// Never call this while audio is running through the slot.
+    void prepare(const ProcessSpec& spec);
+
+    /// Audio thread.
+    void process(AudioBlock block) noexcept;
+
+private:
+    void applyChangedParameters() noexcept;
+    void processWithFade(AudioBlock block) noexcept;
+
+    std::unique_ptr<Unit> unit;
+    std::vector<std::atomic<float>> parameters;
+    std::atomic<bool> bypassed{false};
+    PeakMeter peakMeter;
+
+    // Used only by the audio thread, or while audio is stopped.
+    std::vector<float> appliedParameters;
+    std::vector<std::vector<float>> dryAudio;
+    SmoothedValue effectAmount{1.0F};
+};
+
+} // namespace valtor::engine

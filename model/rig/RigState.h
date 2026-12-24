@@ -1,24 +1,38 @@
 #pragma once
 
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace valtor::model {
+
+/// The saved settings of one unit.
+struct UnitState {
+    std::string unitId;
+    bool isBypassed = false;
+    std::map<std::string, float, std::less<>> parameters;
+    /// The loaded file in UTF-8, or empty for the built-in sound.
+    std::string file;
+
+    bool operator==(const UnitState&) const = default;
+};
 
 /// Everything needed to restore a sound.
 struct RigState {
     float inputLevelDb = 0.0F;
     float outputLevelDb = 0.0F;
+    std::vector<UnitState> units;
 
     bool operator==(const RigState&) const = default;
 };
 
 [[nodiscard]] std::string toJson(const RigState& state);
 
-/// Reads a saved rig. Missing values get their default and values out of range
-/// are clamped. Returns nothing if the text is damaged or was written by a
-/// newer, incompatible version.
+/// Reads a saved rig. Missing values get their default. Levels out of range are
+/// clamped here, unit parameters when the rig is loaded. Returns nothing if the
+/// text is damaged or was written by a newer, incompatible version.
 [[nodiscard]] std::optional<RigState> rigStateFromJson(std::string_view text);
 
 } // namespace valtor::model

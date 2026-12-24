@@ -3,6 +3,8 @@
 #include "engine/core/AudioBlock.h"
 #include "engine/core/UnitDescription.h"
 
+#include <filesystem>
+
 namespace valtor::engine {
 
 struct ProcessSpec {
@@ -26,6 +28,11 @@ public:
 
     [[nodiscard]] virtual const UnitDescription& description() const noexcept = 0;
 
+    /// Loads a file of the kind named in the description. Call it before
+    /// prepare() and never while audio is running. Returns false and keeps the
+    /// previous sound if the file is missing or unusable.
+    [[nodiscard]] virtual bool loadFile(const std::filesystem::path& /*file*/) { return false; }
+
     /// Gets the unit ready to play. Also resets it.
     virtual void prepare(const ProcessSpec& spec) = 0;
 
@@ -36,7 +43,8 @@ public:
     /// to the described range and changes must not cause clicks.
     virtual void setParameter(int index, float value) noexcept = 0;
 
-    /// Processes the audio in place.
+    /// Processes the audio in place. The block may have fewer channels than
+    /// prepared, because the rig stays mono until a unit makes it stereo.
     virtual void process(AudioBlock block) noexcept = 0;
 
     /// Delay added by the unit, valid after prepare().
