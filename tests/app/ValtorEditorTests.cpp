@@ -85,6 +85,30 @@ TEST_CASE("ValtorEditor shows named scenes at the default and minimum size", "[a
     processor.editorBeingDeleted(editor.get());
 }
 
+TEST_CASE("ValtorEditor shows a capture at the default and minimum size", "[app][editor]") {
+    ValtorProcessor processor;
+    auto& rig = processor.rigController();
+    const auto capture = rig.addUnit("amp.neuralCapture", 0);
+    REQUIRE(capture.has_value());
+    rig.selectScene(1);
+    const std::unique_ptr<juce::AudioProcessorEditor> editor{processor.createEditorAndMakeActive()};
+
+    for (const auto& [width, height, name] :
+         {std::tuple{920, 660, "capture"}, std::tuple{640, 580, "capture-minimum"}}) {
+        editor->setSize(width, height);
+        for (auto* child : editor->getChildren()) {
+            if (auto* view = dynamic_cast<valtor::ui::MainView*>(child)) {
+                view->selectUnit(*capture);
+            }
+        }
+        const auto image = editor->createComponentSnapshot(editor->getLocalBounds());
+        CHECK(image.getWidth() == width);
+        saveForReview(image, name);
+    }
+
+    processor.editorBeingDeleted(editor.get());
+}
+
 TEST_CASE("ValtorEditor shows a split at the default and minimum size", "[app][editor]") {
     ValtorProcessor processor;
     auto& rig = processor.rigController();

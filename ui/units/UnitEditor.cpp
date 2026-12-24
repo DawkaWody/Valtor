@@ -5,6 +5,7 @@
 #include "ui/units/CategoryStyle.h"
 #include "ui/units/FileTexts.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace valtor::ui {
@@ -14,17 +15,26 @@ namespace {
 constexpr int padding = 16;
 constexpr int titleHeight = 32;
 constexpr int hintHeight = 20;
-constexpr int buttonWidth = 100;
+constexpr int onButtonWidth = 60;
+constexpr int removeButtonWidth = 100;
+constexpr int sharedRemoveButtonWidth = 172;
 constexpr int buttonGap = 8;
 constexpr int automateButtonWidth = 110;
 constexpr int fileRowHeight = 30;
 constexpr int fileButtonWidth = 130;
+constexpr int sharedFileButtonWidth = 200;
 constexpr int panelGap = 6;
 constexpr int knobWidth = 104;
 constexpr int knobHeight = 128;
 constexpr float titleFontSize = 22.0F;
 constexpr float cornerSize = 8.0F;
 constexpr int colourBarHeight = 4;
+
+/// More than the scene that plays.
+bool hasSeveralScenes(const model::SceneList& scenes) {
+    return std::ranges::count_if(scenes.names, [](const auto& name) { return name.has_value(); }) >
+           1;
+}
 
 } // namespace
 
@@ -86,11 +96,10 @@ void UnitEditor::show(const std::optional<model::UnitInfo>& unit) {
     knobs.clear();
     microphonePanel.reset();
 
-    const bool isPathMix = unit && unit->isPathMix;
+    isPathMix = unit && unit->isPathMix;
     circuitHint.setVisible(unit.has_value());
     onButton.setVisible(unit.has_value() && !isPathMix);
     removeButton.setVisible(unit.has_value());
-    removeButton.setButtonText(isPathMix ? TRANS("Remove path") : TRANS("Remove"));
     removeButton.setTooltip(
         isPathMix ? TRANS("Remove this path with its units. The other path stays in the chain.")
                   : juce::String{}
@@ -124,7 +133,10 @@ void UnitEditor::show(const std::optional<model::UnitInfo>& unit) {
         colour = colours::utility;
         name.setText(TRANS("Nothing here yet"), juce::dontSendNotification);
         soundHint.setText(TRANS("Press + to add an amp or effect."), juce::dontSendNotification);
+        fileKind = engine::FileKind::none;
     }
+    isSharedByScenes = hasSeveralScenes(rig.scenes());
+    updateSharedButtons();
     resized();
     repaint();
 }
@@ -165,6 +177,11 @@ void UnitEditor::addKnob(const ParameterEdits& edits, const model::UnitInfo& uni
 void UnitEditor::updateValues(const model::UnitInfo& unit) {
     if (unit.instanceId != shownUnit) {
         return;
+    }
+    if (const bool isShared = hasSeveralScenes(rig.scenes()); isShared != isSharedByScenes) {
+        isSharedByScenes = isShared;
+        updateSharedButtons();
+        resized();
     }
     onButton.setToggleState(!unit.isBypassed, juce::dontSendNotification);
     if (microphonePanel) {
@@ -225,8 +242,6 @@ void UnitEditor::showAutomationMenu() {
 
 void UnitEditor::showFile(const model::UnitInfo& unit) {
     const auto texts = fileTextsFor(unit.description->fileKind);
-    loadButton.setButtonText(texts.loadButton);
-    builtInButton.setButtonText(texts.removeButton);
     builtInButton.setEnabled(!unit.file.empty());
 
     const auto fileName =
@@ -239,6 +254,16 @@ void UnitEditor::showFile(const model::UnitInfo& unit) {
         text = fileName;
     }
     showFileMessage(text, fileHint(unit), unit.isFileMissing);
+}
+
+void UnitEditor::updateSharedButtons() {
+    const auto scope = isSharedByScenes ? " " + TRANS("(all scenes)") : juce::String{};
+    removeButton.setButtonText((isPathMix ? TRANS("Remove path") : TRANS("Remove")) + scope);
+    if (fileKind != engine::FileKind::none) {
+        const auto texts = fileTextsFor(fileKind);
+        loadButton.setButtonText(texts.loadButton + scope + "...");
+        builtInButton.setButtonText(texts.removeButton + scope);
+    }
 }
 
 void UnitEditor::showFileMessage(
@@ -301,22 +326,25 @@ void UnitEditor::paint(juce::Graphics& graphics) {
 void UnitEditor::resized() {
     auto area = getLocalBounds().reduced(padding);
     auto titleRow = area.removeFromTop(titleHeight);
-    removeButton.setBounds(titleRow.removeFromRight(buttonWidth));
+    removeButton.setBounds(
+        titleRow.removeFromRight(isSharedByScenes ? sharedRemoveButtonWidth : removeButtonWidth)
+    );
     titleRow.removeFromRight(buttonGap);
     if (automateButton.isVisible()) {
         automateButton.setBounds(titleRow.removeFromRight(automateButtonWidth));
         titleRow.removeFromRight(buttonGap);
     }
-    onButton.setBounds(titleRow.removeFromRight(buttonWidth));
+    onButton.setBounds(titleRow.removeFromRight(onButtonWidth));
     name.setBounds(titleRow);
     soundHint.setBounds(area.removeFromTop(hintHeight));
     circuitHint.setBounds(area.removeFromTop(hintHeight));
 
     if (fileLabel.isVisible()) {
         auto fileRow = area.removeFromBottom(fileRowHeight);
-        loadButton.setBounds(fileRow.removeFromLeft(fileButtonWidth));
+        const int width = isSharedByScenes ? sharedFileButtonWidth : fileButtonWidth;
+        loadButton.setBounds(fileRow.removeFromLeft(width));
         fileRow.removeFromLeft(buttonGap);
-        builtInButton.setBounds(fileRow.removeFromLeft(fileButtonWidth));
+        builtInButton.setBounds(fileRow.removeFromLeft(width));
         fileRow.removeFromLeft(buttonGap);
         fileLabel.setBounds(fileRow);
     }
