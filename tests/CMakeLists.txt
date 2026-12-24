@@ -48,6 +48,7 @@ add_executable(valtor_unit_tests
     unit/model/PresetLibraryTests.cpp
     unit/model/PresetLoudnessTests.cpp
     unit/model/PresetTests.cpp
+    unit/model/QualitySettingTests.cpp
     unit/model/RigControllerTests.cpp
     unit/model/TextFileTests.cpp
     unit/model/RigHistoryTests.cpp

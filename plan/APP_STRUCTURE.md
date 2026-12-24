@@ -49,6 +49,7 @@ Valtor/
 │   ├── rig/                Chain, splits, scenes
 │   ├── library/            Presets, tags, search, bundles
 │   ├── session/            Takes, notes, tempo
+│   ├── settings/           Choices that belong to the computer
 │   └── history/            Undo and redo
 ├── ui/
 │   ├── theme/              Colours and look
@@ -142,7 +143,7 @@ Assignments are saved with the rig.
 | | Linux | Windows |
 |---|---|---|
 | Presets, IRs, captures | `~/.local/share/valtor` | `%APPDATA%\Valtor` |
-| Settings | `~/.config/valtor` | `%APPDATA%\Valtor` |
+| Settings, including the quality | `~/.config/valtor` | `%APPDATA%\Valtor` |
 | Sessions | User's choice, default `~/Music/Valtor` | User's choice, default `Music\Valtor` |
 
 The standalone app and several plugin copies may use the library at once. Files are written in full before replacing the old version, and changes are picked up by the others.
