@@ -85,6 +85,7 @@ valtor_add_strict_sources(valtor_app_tests
     app/SafeDeviceManagerTests.cpp
     app/SceneTests.cpp
     app/SafePlaybackTests.cpp
+    app/QualityTests.cpp
     app/RigUndoTests.cpp
     app/SettingsFileTests.cpp
     app/TunerViewTests.cpp

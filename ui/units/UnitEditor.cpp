@@ -117,7 +117,11 @@ void UnitEditor::show(const std::optional<model::UnitInfo>& unit) {
         colour = styleFor(description.category).colour;
         fileKind = description.fileKind;
         name.setText(translated(description.name), juce::dontSendNotification);
-        soundHint.setText(translated(description.soundHint), juce::dontSendNotification);
+        auto hint = translated(description.soundHint);
+        if (fileKind == engine::FileKind::neuralCapture) {
+            hint << " " << TRANS("Eco and High don't change it.");
+        }
+        soundHint.setText(hint, juce::dontSendNotification);
         circuitHint.setText(translated(description.circuitHint), juce::dontSendNotification);
         onButton.setToggleState(!unit->isBypassed, juce::dontSendNotification);
         showControls(*unit);

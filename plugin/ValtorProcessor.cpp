@@ -133,6 +133,9 @@ void ValtorProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
     applyParameters();
     signalPath.rig().setScene(requestedScene());
     automation.applyTo(signalPath.rig());
+    // Some hosts say that they are exporting only now, on the audio thread. That is
+    // safe, because no quality has another delay or needs anything to be built.
+    signalPath.rig().setQuality(quality->current(isNonRealtime()));
     const engine::AudioBlock block{
         buffer.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples()
     };

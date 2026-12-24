@@ -4,11 +4,21 @@
 #include "model/history/RigHistory.h"
 #include "model/rig/RigController.h"
 #include "model/rig/RigState.h"
+#include "model/settings/QualitySetting.h"
 #include "plugin/HostAutomation.h"
+#include "plugin/UserDataFolder.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_core/juce_core.h>
 
 namespace valtor::plugin {
+
+/// The quality chosen on this computer.
+class SharedQuality final : public model::QualitySetting {
+public:
+    SharedQuality()
+        : QualitySetting(userSettingsFolder() / "quality.json") {}
+};
 
 /// Connects the sound engine to a DAW or to the standalone app.
 class ValtorProcessor final : public juce::AudioProcessor {
@@ -20,6 +30,8 @@ public:
     [[nodiscard]] model::RigController& rigController() { return rig; }
 
     [[nodiscard]] model::RigHistory& rigHistory() { return history; }
+
+    [[nodiscard]] model::QualitySetting& qualitySetting() { return *quality; }
 
     /// Nothing outside a DAW, where automation would have no use.
     [[nodiscard]] ui::AutomationHost* automationHost();
@@ -88,6 +100,8 @@ private:
     model::RigController rig{signalPath.rig()};
     model::RigHistory history;
     HostAutomation automation;
+    /// One for all copies in a DAW, so that a choice reaches them all at once.
+    juce::SharedResourcePointer<SharedQuality> quality;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ValtorProcessor)
 };

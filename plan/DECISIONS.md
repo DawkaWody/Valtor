@@ -109,6 +109,11 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 | 64 | Switching a scene is no undo step, but undo returns to the scene of the edit | Undo switches too, or undo without showing where | The user sees what undo changed |
 | 65 | Presets and projects contain all scenes and open in the scene they were saved in | Always open the first | The sound is the one that was saved |
 | 66 | Delay and reverb ring out whenever they are switched off, with the settings they were played with | Cut off, or a switch for it | Expected when changing scenes. One behaviour is easier to learn |
+| 67 | Eco, Normal and High run distorting circuits at 2, 4 and 8 times the sample rate. Everything else is the same in all modes | Also shorten cabinets and reverbs in Eco | Normal is exactly the sound the user approved. Units that wouldn't sound better or cost clearly less don't pretend to have modes. Captures can't be scaled, and the interface says so |
+| 68 | The quality belongs to the computer, in `quality.json` with the settings. Presets and DAW projects neither store nor change it | Store it in the project | A project from a fast computer doesn't overload a slow one, but may sound slightly different there. All copies in one DAW follow a change at once, other programs when they start |
+| 69 | All modes report the same delay, none for oversampling, as before. High is really half a sample later than Normal in each distorting unit | Linear filters with a long, reported delay in High | A change of mode never makes the DAW realign its tracks, and paths stay aligned to within half a sample per unit |
+| 70 | A new quality is prepared unheard for 0.15 s and then fades in, inside each unit | Build a new rig and fade out and in | No gap in the sound, and echoes ring on. Both circuits run for that moment |
+| 71 | Exports in a DAW can have their own quality. At first, they sound the same as playing | High for every export | No surprises after an export. It relies on the DAW saying that it exports, which some don't. The app has no export yet |
 
 ## Risks
 
