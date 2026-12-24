@@ -51,6 +51,7 @@ add_executable(valtor_unit_tests
     unit/model/TextFileTests.cpp
     unit/model/RigHistoryTests.cpp
     unit/model/RigStateTests.cpp
+    unit/model/SceneTests.cpp
     unit/model/SplitTests.cpp
     unit/support/AllocationGuardTests.cpp)
 target_compile_options(valtor_unit_tests PRIVATE ${VALTOR_STRICT_OPTIONS})

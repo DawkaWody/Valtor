@@ -3,11 +3,14 @@
 #include "engine/core/RigPlayer.h"
 #include "model/rig/RigState.h"
 
+#include <array>
 #include <atomic>
 #include <filesystem>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -55,6 +58,8 @@ public:
     /// already on a path.
     std::optional<InstanceId> addSplit(std::optional<InstanceId> unit);
 
+    /// Knobs and switches change in the scene that plays, or in all scenes if the
+    /// DAW moves them. Units, their order and their files belong to all scenes.
     void setParameter(InstanceId id, int index, float value);
     void setBypassed(InstanceId id, bool shouldBeBypassed);
 
@@ -62,6 +67,19 @@ public:
     /// automation slot. Returns nothing if all are taken.
     std::optional<int> assignAutomation(InstanceId id, int index);
     void clearAutomation(InstanceId id, int index);
+
+    /// The names of the scenes and which one plays.
+    [[nodiscard]] SceneList scenes() const;
+
+    /// Plays a scene. An empty one starts as a copy of the scene that plays now.
+    /// Returns true if that has changed the rig.
+    bool selectScene(int scene);
+
+    /// Gives another scene all settings of the scene that plays now.
+    void copySceneTo(int destination);
+
+    /// Empty scenes can't have a name.
+    void renameScene(int scene, std::string_view name);
 
     /// Returns false and keeps the current sound if the file can't be used.
     [[nodiscard]] bool loadFile(InstanceId id, const std::filesystem::path& file);
@@ -113,6 +131,9 @@ private:
     [[nodiscard]] std::optional<engine::Place> placeOf(InstanceId id) const;
     [[nodiscard]] std::optional<Entry> makeEntry(const UnitState& state);
     [[nodiscard]] Entry makePathMix(const UnitState& state, int path);
+    [[nodiscard]] SceneList currentScenes() const;
+    void copyPlayingSceneTo(int destination);
+    void applyScenes(const SceneList& scenes);
     void start(Entry& entry, const UnitState& state);
     [[nodiscard]] bool removePath(InstanceId mixId);
     void replaceSlot(Entry& entry, std::shared_ptr<engine::UnitSlot> slot);
@@ -122,6 +143,10 @@ private:
     engine::RigPlayer& player;
     mutable std::mutex mutex;
     engine::Routing<Entry> entries;
+    /// Restoring another rig makes a new one, so the old rig fades out unchanged.
+    std::shared_ptr<engine::SceneSelection> selection = std::make_shared<engine::SceneSelection>();
+    /// Which scenes are in use is known by the selection alone.
+    std::array<std::string, engine::numScenes> sceneNames;
     std::optional<engine::ProcessSpec> currentSpec;
     InstanceId nextInstanceId = 1;
     engine::FileProblem lastLoadProblem = engine::FileProblem::none;

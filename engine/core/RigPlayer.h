@@ -26,7 +26,11 @@ public:
 
     /// Hands over a new chain of slots, all prepared with this specification. The
     /// audio thread fades out, switches and fades in again.
-    void setChain(SlotRouting slots, const ProcessSpec& spec);
+    void setChain(
+        SlotRouting slots,
+        const ProcessSpec& spec,
+        std::shared_ptr<SceneSelection> sceneSelection = nullptr
+    );
 
     /// Audio thread. Reads mono sound from the first channel and fills them all.
     void process(AudioBlock block) noexcept;
@@ -34,6 +38,10 @@ public:
     /// Audio thread. Tells the rig where the DAW has put an automation slot,
     /// from 0 to 1. Only changes have an effect, so knobs can also be turned by hand.
     void setAutomation(int automationSlot, float position) noexcept;
+
+    /// Audio thread. Tells the rig which scene the DAW has selected, from 0. Only
+    /// changes have an effect, so scenes can also be selected by hand.
+    void setScene(int scene) noexcept;
 
     /// Total delay of the latest chain.
     [[nodiscard]] int latencySamples() const noexcept;
@@ -55,6 +63,7 @@ private:
     std::atomic<int> latency{0};
     /// Used only by the audio thread. Not a number means nothing was sent yet.
     std::array<float, numAutomationSlots> automation;
+    int lastScene = -1; // The same, and negative means nothing was sent yet.
 };
 
 } // namespace valtor::engine

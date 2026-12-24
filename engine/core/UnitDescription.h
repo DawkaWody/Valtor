@@ -55,6 +55,9 @@ struct UnitDescription {
     /// True if the unit can turn a mono signal into stereo.
     bool makesStereo = false;
     FileKind fileKind = FileKind::none;
+    /// The longest silence before another echo may come. More than zero means
+    /// that echoes ring out after the unit is switched off.
+    float longestEchoGapSeconds = 0.0F;
 };
 
 } // namespace valtor::engine

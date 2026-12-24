@@ -1,6 +1,7 @@
 #include "model/rig/SlotSettings.h"
 
 #include <string>
+#include <utility>
 
 namespace valtor::model {
 
@@ -14,35 +15,53 @@ std::string controlId(const engine::UnitDescription& description, int index) {
                : UnitState::switchId;
 }
 
+SceneSettings settingsIn(int scene, const engine::UnitSlot& slot) {
+    SceneSettings settings{.isBypassed = slot.isBypassedIn(scene), .parameters = {}};
+    for (int i = 0; i < slot.switchIndex(); ++i) {
+        settings.parameters.emplace(controlId(slot.description(), i), slot.parameterIn(scene, i));
+    }
+    return settings;
+}
+
+void applySettingsIn(int scene, engine::UnitSlot& slot, const SceneSettings& settings) {
+    slot.setBypassedIn(scene, settings.isBypassed);
+    for (int i = 0; i < slot.switchIndex(); ++i) {
+        const auto saved = settings.parameters.find(controlId(slot.description(), i));
+        if (saved != settings.parameters.end()) {
+            slot.setParameterIn(scene, i, saved->second);
+        }
+    }
+}
+
 } // namespace
 
-UnitState settingsOf(const engine::UnitSlot& slot) {
+UnitState settingsOf(const engine::UnitSlot& slot, const SceneList& scenes) {
     const auto& description = slot.description();
+    auto firstScene = settingsIn(0, slot);
     UnitState state{
         .unitId = std::string{description.id},
-        .isBypassed = slot.isBypassed(),
-        .parameters = {},
+        .isBypassed = firstScene.isBypassed,
+        .parameters = std::move(firstScene.parameters),
         .file = {},
     };
-    for (int i = 0; i <= slot.switchIndex(); ++i) {
-        const auto id = controlId(description, i);
-        if (i < slot.switchIndex()) {
-            state.parameters.emplace(id, slot.parameter(i));
+    for (int scene = 1; scene < engine::numScenes; ++scene) {
+        if (scenes.isUsed(scene)) {
+            state.laterScenes.emplace(scene, settingsIn(scene, slot));
         }
+    }
+    for (int i = 0; i <= slot.switchIndex(); ++i) {
         if (slot.automationSlot(i) != engine::noAutomationSlot) {
-            state.automation.emplace(id, slot.automationSlot(i));
+            state.automation.emplace(controlId(description, i), slot.automationSlot(i));
         }
     }
     return state;
 }
 
 void applySettings(engine::UnitSlot& slot, const UnitState& state) {
-    slot.setBypassed(state.isBypassed);
-    for (int i = 0; i < slot.switchIndex(); ++i) {
-        const auto saved = state.parameters.find(controlId(slot.description(), i));
-        if (saved != state.parameters.end()) {
-            slot.setParameter(i, saved->second);
-        }
+    const SceneSettings firstScene{.isBypassed = state.isBypassed, .parameters = state.parameters};
+    for (int scene = 0; scene < engine::numScenes; ++scene) {
+        const auto later = state.laterScenes.find(scene);
+        applySettingsIn(scene, slot, later != state.laterScenes.end() ? later->second : firstScene);
     }
 }
 
@@ -60,7 +79,9 @@ void applyAutomation(
 }
 
 void copySettings(const engine::UnitSlot& source, engine::UnitSlot& destination) {
-    applySettings(destination, settingsOf(source));
+    for (int scene = 0; scene < engine::numScenes; ++scene) {
+        applySettingsIn(scene, destination, settingsIn(scene, source));
+    }
     for (int i = 0; i <= source.switchIndex(); ++i) {
         destination.setAutomationSlot(i, source.automationSlot(i));
     }
