@@ -22,6 +22,7 @@ valtor_add_library(valtor_engine
     dsp/FeedbackDelayNetwork.cpp
     dsp/FeedbackDiodeClipper.cpp
     dsp/Oversampler.cpp
+    dsp/RateConverter.cpp
     dsp/SmoothedValue.cpp
     units/UnitRegistry.cpp
     units/amp/SparklingCleanAmpUnit.cpp

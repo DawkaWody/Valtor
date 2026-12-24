@@ -22,6 +22,7 @@ add_executable(valtor_unit_tests
     unit/engine/PeakMeterTests.cpp
     unit/engine/PitchDetectorTests.cpp
     unit/engine/PowerAmpTests.cpp
+    unit/engine/RateConverterTests.cpp
     unit/engine/RigPlayerTests.cpp
     unit/engine/RoomReverbUnitTests.cpp
     unit/engine/SampleTapTests.cpp
