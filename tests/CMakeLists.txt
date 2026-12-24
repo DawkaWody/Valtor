@@ -65,6 +65,7 @@ valtor_add_strict_sources(valtor_app_tests
     ../standalone/audio/SafeDeviceManager.cpp
     ../standalone/audio/SafePlayback.cpp
     app/Main.cpp
+    app/MicrophonePanelTests.cpp
     app/SafeDeviceManagerTests.cpp
     app/SafePlaybackTests.cpp
     app/RigUndoTests.cpp
