@@ -156,6 +156,7 @@ Each milestone ends with something playable.
 | M1: First sound | Standalone, 1 amp, 1 cabinet, IR loading, about 5 effects, tuner |
 | M2: Plugin | VST3, LV2 on Linux, shared presets, undo, browser with categories and tags |
 | M3: Real rigs | Splits, stereo, movable microphones, NAM loading, scenes, quality modes |
+| More sounds | Hard-clip distortion, fuzz, clean boost, chorus, phaser, tremolo, compressor and a high-gain amp |
 | M4: Record and practise | Sessions, takes, reamping, looper, metronome, backing tracks, live output |
 | M5: Deep customization | Amp builder, component swapping, modulators, graph view, variations |
 | M6: Capture | In-app recording and local training of captures |

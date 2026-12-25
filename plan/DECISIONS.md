@@ -114,6 +114,7 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 | 69 | All modes report the same delay, none for oversampling, as before. High is really half a sample later than Normal in each distorting unit | Linear filters with a long, reported delay in High | A change of mode never makes the DAW realign its tracks, and paths stay aligned to within half a sample per unit |
 | 70 | A new quality is prepared unheard for 0.15 s and then fades in, inside each unit | Build a new rig and fade out and in | No gap in the sound, and echoes ring on. Both circuits run for that moment |
 | 71 | Exports in a DAW can have their own quality. At first, they sound the same as playing | High for every export | No surprises after an export. It relies on the DAW saying that it exports, which some don't. The app has no export yet |
+| 72 | Eight more sounds come before recording and practice (M4) | M4 straight away | The user found presets too alike with so few units |
 
 ## Risks
 
