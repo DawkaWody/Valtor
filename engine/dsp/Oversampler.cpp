@@ -39,11 +39,12 @@ Oversampler::Oversampler(int factor) noexcept
     : numInnerStages(
           factor == 2   ? 0
           : factor == 4 ? 1
-                        : 2
+          : factor == 8 ? 2
+                        : 3
       )
     , outerUp(steepCoefficients)
     , outerDown(steepCoefficients) {
-    assert(factor == 2 || factor == 4 || factor == 8);
+    assert(factor == 2 || factor == 4 || factor == 8 || factor == 16);
 }
 
 void Oversampler::reset() noexcept {
