@@ -36,6 +36,7 @@ valtor_add_library(valtor_engine
     neural/NetworkShape.cpp
     neural/NeuralModel.cpp
     units/UnitRegistry.cpp
+    units/amp/ModernHighGainAmpUnit.cpp
     units/amp/NeuralCaptureUnit.cpp
     units/amp/SparklingCleanAmpUnit.cpp
     units/cabinet/OpenBackCabinetUnit.cpp

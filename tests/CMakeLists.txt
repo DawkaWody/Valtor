@@ -17,6 +17,7 @@ add_executable(valtor_unit_tests
     unit/engine/LevelUnitTests.cpp
     unit/engine/MicrophoneTests.cpp
     unit/engine/MidPushOverdriveUnitTests.cpp
+    unit/engine/ModernHighGainAmpUnitTests.cpp
     unit/engine/MusicalNoteTests.cpp
     unit/engine/NeuralCaptureUnitTests.cpp
     unit/engine/NoiseGateUnitTests.cpp
