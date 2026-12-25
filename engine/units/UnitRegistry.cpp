@@ -5,6 +5,7 @@
 #include "engine/units/cabinet/OpenBackCabinetUnit.h"
 #include "engine/units/delay/DigitalDelayUnit.h"
 #include "engine/units/drive/CleanBoostUnit.h"
+#include "engine/units/drive/HardClipDistortionUnit.h"
 #include "engine/units/drive/MidPushOverdriveUnit.h"
 #include "engine/units/dynamics/NoiseGateUnit.h"
 #include "engine/units/eq/ParametricEqUnit.h"
@@ -26,6 +27,7 @@ std::unique_ptr<Unit> makeUnit() {
 constexpr auto factories = std::to_array<UnitFactory>({
     &makeUnit<CleanBoostUnit>,
     &makeUnit<DigitalDelayUnit>,
+    &makeUnit<HardClipDistortionUnit>,
     &makeUnit<LevelUnit>,
     &makeUnit<MidPushOverdriveUnit>,
     &makeUnit<NeuralCaptureUnit>,

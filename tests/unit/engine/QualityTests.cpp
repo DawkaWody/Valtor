@@ -3,6 +3,7 @@
 #include "engine/dsp/QualityFade.h"
 #include "engine/units/amp/SparklingCleanAmpUnit.h"
 #include "engine/units/drive/CleanBoostUnit.h"
+#include "engine/units/drive/HardClipDistortionUnit.h"
 #include "engine/units/drive/MidPushOverdriveUnit.h"
 #include "tests/support/ToneAnalysis.h"
 #include "tests/support/UnitPlayback.h"
@@ -141,7 +142,8 @@ TEMPLATE_TEST_CASE(
     "Each quality aliases much less than the one below",
     "[engine][quality]",
     SparklingCleanAmpUnit,
-    MidPushOverdriveUnit
+    MidPushOverdriveUnit,
+    HardClipDistortionUnit
 ) {
     constexpr Tone highNote{.frequency = 4186.0, .amplitude = 0.25};
 
@@ -157,7 +159,8 @@ TEMPLATE_TEST_CASE(
     "Every quality has almost the same tone and level",
     "[engine][quality]",
     SparklingCleanAmpUnit,
-    MidPushOverdriveUnit
+    MidPushOverdriveUnit,
+    HardClipDistortionUnit
 ) {
     const auto quality = GENERATE(Quality::eco, Quality::high);
     const double frequency = GENERATE(100.0, 1000.0, 5000.0, 10000.0);
@@ -176,7 +179,8 @@ TEMPLATE_TEST_CASE(
     "A note keeps its level while the quality changes",
     "[engine][quality]",
     SparklingCleanAmpUnit,
-    MidPushOverdriveUnit
+    MidPushOverdriveUnit,
+    HardClipDistortionUnit
 ) {
     const auto quality = GENERATE(Quality::eco, Quality::high);
     CAPTURE(static_cast<int>(quality));
@@ -215,7 +219,8 @@ TEMPLATE_TEST_CASE(
     "Knobs keep their positions when the quality changes",
     "[engine][quality]",
     SparklingCleanAmpUnit,
-    MidPushOverdriveUnit
+    MidPushOverdriveUnit,
+    HardClipDistortionUnit
 ) {
     const auto parameters = TestType::staticDescription().parameters;
     const auto turnAllKnobs = [&parameters](TestType& unit) {

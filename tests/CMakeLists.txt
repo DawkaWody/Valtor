@@ -13,6 +13,7 @@ add_executable(valtor_unit_tests
     unit/engine/DigitalDelayUnitTests.cpp
     unit/engine/DotProductTests.cpp
     unit/engine/FeedbackDiodeClipperTests.cpp
+    unit/engine/HardClipDistortionUnitTests.cpp
     unit/engine/ImpulseResponseTests.cpp
     unit/engine/LevelUnitTests.cpp
     unit/engine/MicrophoneTests.cpp
@@ -21,6 +22,7 @@ add_executable(valtor_unit_tests
     unit/engine/NeuralCaptureUnitTests.cpp
     unit/engine/NoiseGateUnitTests.cpp
     unit/engine/OpenBackCabinetUnitTests.cpp
+    unit/engine/OpAmpGainStageTests.cpp
     unit/engine/OversamplerTests.cpp
     unit/engine/ParametricEqUnitTests.cpp
     unit/engine/PathMixUnitTests.cpp
