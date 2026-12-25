@@ -3,9 +3,11 @@
 #include "engine/analysis/PeakMeter.h"
 #include "model/history/RigHistory.h"
 #include "model/rig/RigController.h"
+#include "model/settings/QualitySetting.h"
 #include "ui/browser/BrowserView.h"
 #include "ui/chain/ChainStrip.h"
 #include "ui/components/LevelControl.h"
+#include "ui/components/QualityControl.h"
 #include "ui/components/TunerView.h"
 #include "ui/scenes/SceneBar.h"
 #include "ui/units/UnitEditor.h"
@@ -24,6 +26,7 @@ struct EditingServices {
     model::RigHistory& history;
     /// Nothing outside a DAW.
     AutomationHost* automation;
+    model::QualitySetting& quality;
     /// Holds the user's presets and favourites.
     std::filesystem::path libraryFolder;
 };
@@ -84,6 +87,7 @@ private:
     bool isRefreshing = false;
     juce::TextButton undoButton;
     juce::TextButton redoButton;
+    QualityControl quality;
     juce::TextButton browseButton;
     LevelControl input;
     LevelControl output;

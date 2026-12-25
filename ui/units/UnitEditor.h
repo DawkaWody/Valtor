@@ -52,6 +52,9 @@ private:
     void addKnob(const ParameterEdits& edits, const model::UnitInfo& unit, int index);
     void showAutomationMenu();
     void showFile(const model::UnitInfo& unit);
+    /// Units and their files belong to all scenes. With more than one in use, the
+    /// buttons that change them say so.
+    void updateSharedButtons();
     void showFileMessage(const juce::String& text, const juce::String& hint, bool isWarning);
     void chooseFile();
     void layOutKnobs(juce::Rectangle<int> area);
@@ -62,6 +65,8 @@ private:
     std::optional<model::InstanceId> shownUnit;
     juce::Colour colour;
     engine::FileKind fileKind = engine::FileKind::none;
+    bool isPathMix = false;
+    bool isSharedByScenes = false;
 
     juce::Label name;
     juce::Label soundHint;

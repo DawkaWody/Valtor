@@ -104,13 +104,48 @@ float volumeKnobToGain(float knobValue) noexcept {
 
 } // namespace
 
-SparklingCleanAmpUnit::Channel::Channel(
-    const TriodeCurve& triodeCurve, const PushPullCurve& pushPullCurve
+SparklingCleanAmpUnit::Circuit::Circuit(
+    Quality quality, const TriodeCurve& triodeCurve, const PushPullCurve& pushPullCurve
 ) noexcept
-    : inputStage(triodeCurve, inputStageParts)
+    : factor(oversamplingFactor(quality))
+    , oversampler(factor)
+    , inputStage(triodeCurve, inputStageParts)
     , toneStack(toneStackParts)
     , secondStage(triodeCurve, secondStageParts)
     , powerAmp(pushPullCurve) {}
+
+void SparklingCleanAmpUnit::Circuit::prepare(double sampleRate) noexcept {
+    const double oversampledRate = sampleRate * factor;
+    inputStage.prepare(oversampledRate);
+    toneStack.prepare(oversampledRate);
+    secondStage.prepare(oversampledRate);
+    powerAmp.prepare(oversampledRate);
+}
+
+void SparklingCleanAmpUnit::Circuit::reset() noexcept {
+    oversampler.reset();
+    inputStage.reset();
+    toneStack.reset();
+    secondStage.reset();
+    powerAmp.reset();
+}
+
+double SparklingCleanAmpUnit::Circuit::process(double input, const Gains& gains) noexcept {
+    return oversampler.process(inputVoltsAtFullScale * input, [&](double value) {
+        value = toneStack.process(inputStage.process(value));
+        value = secondStage.process(value * gains.toSecondStage);
+        return powerAmp.process(value * gains.toPowerAmp);
+    });
+}
+
+SparklingCleanAmpUnit::Channel::Channel(
+    const TriodeCurve& triodeCurve, const PushPullCurve& pushPullCurve
+) noexcept
+    : circuits{
+          Circuit{Quality::eco, triodeCurve, pushPullCurve},
+          Circuit{Quality::normal, triodeCurve, pushPullCurve},
+          Circuit{Quality::high, triodeCurve, pushPullCurve},
+      } {}
 
 SparklingCleanAmpUnit::SparklingCleanAmpUnit()
     : volumeGain(volumeKnobToGain(parameters[volume].defaultValue))
@@ -132,13 +167,12 @@ void SparklingCleanAmpUnit::prepare(const ProcessSpec& spec) {
     channels.assign(
         static_cast<std::size_t>(spec.numChannels), {sharedTriodeCurve(), sharedPushPullCurve()}
     );
-    const double oversampledRate = spec.sampleRate * Oversampler::factor;
     for (auto& channel : channels) {
-        channel.inputStage.prepare(oversampledRate);
-        channel.toneStack.prepare(oversampledRate);
-        channel.secondStage.prepare(oversampledRate);
-        channel.powerAmp.prepare(oversampledRate);
+        for (auto& circuit : channel.circuits) {
+            circuit.prepare(spec.sampleRate);
+        }
     }
+    qualityFade.prepare(spec.sampleRate);
 
     volumeGain.prepare(spec.sampleRate);
     masterGain.prepare(spec.sampleRate);
@@ -160,13 +194,14 @@ void SparklingCleanAmpUnit::reset() noexcept {
         value->reset();
     }
     for (auto& channel : channels) {
-        channel.oversampler.reset();
-        channel.inputStage.reset();
-        channel.toneStack.reset();
-        channel.secondStage.reset();
-        channel.powerAmp.reset();
+        for (auto& circuit : channel.circuits) {
+            circuit.reset();
+        }
     }
-    applyToneKnobs();
+    qualityFade.reset();
+    for (const auto quality : allQualities) {
+        applyToneKnobs(quality);
+    }
     samplesUntilControl = 0;
 }
 
@@ -198,29 +233,44 @@ void SparklingCleanAmpUnit::setParameter(int index, float value) noexcept {
     }
 }
 
+void SparklingCleanAmpUnit::setQuality(Quality quality) noexcept {
+    if (qualityFade.start(quality)) {
+        for (auto& channel : channels) {
+            channel.circuit(quality).reset();
+        }
+        applyToneKnobs(quality);
+    }
+}
+
 void SparklingCleanAmpUnit::process(AudioBlock block) noexcept {
     for (std::size_t sample = 0; sample < static_cast<std::size_t>(block.numSamples()); ++sample) {
+        const auto playing = qualityFade.playing();
+        const auto coming = qualityFade.coming();
+        const double comingShare = qualityFade.advance();
         if (samplesUntilControl == 0) {
             samplesUntilControl = controlInterval;
             if (areToneKnobsMoving()) {
                 advanceToneKnobs();
-                applyToneKnobs();
+                applyToneKnobs(playing);
+                if (coming != playing) {
+                    applyToneKnobs(coming);
+                }
             }
         }
         --samplesUntilControl;
 
-        const double toSecondStage = volumeGain.next();
-        const double toPowerAmp = powerAmpDrive * masterGain.next();
+        const Gains gains{
+            .toSecondStage = volumeGain.next(), .toPowerAmp = powerAmpDrive * masterGain.next()
+        };
         for (int index = 0; index < block.numChannels(); ++index) {
             auto& channel = channels[static_cast<std::size_t>(index)];
             float& audio = block.channel(index)[sample];
-            auto oversampled = channel.oversampler.upsample(inputVoltsAtFullScale * audio);
-            for (double& value : oversampled) {
-                value = channel.toneStack.process(channel.inputStage.process(value));
-                value = channel.secondStage.process(value * toSecondStage);
-                value = channel.powerAmp.process(value * toPowerAmp);
+            const double input = audio;
+            double output = channel.circuit(playing).process(input, gains);
+            if (coming != playing) {
+                output += comingShare * (channel.circuit(coming).process(input, gains) - output);
             }
-            audio = static_cast<float>(outputLevel * channel.oversampler.downsample(oversampled));
+            audio = static_cast<float>(outputLevel * output);
         }
     }
 }
@@ -236,12 +286,13 @@ void SparklingCleanAmpUnit::advanceToneKnobs() noexcept {
     }
 }
 
-void SparklingCleanAmpUnit::applyToneKnobs() noexcept {
+void SparklingCleanAmpUnit::applyToneKnobs(Quality quality) noexcept {
     const double trebleShare = audioTaper(treblePosition.value(), toneTaper);
     const double bassShare = audioTaper(bassPosition.value(), toneTaper);
     for (auto& channel : channels) {
-        channel.toneStack.setControls(trebleShare, midPosition.value(), bassShare);
-        channel.powerAmp.setPresence(presencePosition.value());
+        auto& circuit = channel.circuit(quality);
+        circuit.toneStack.setControls(trebleShare, midPosition.value(), bassShare);
+        circuit.powerAmp.setPresence(presencePosition.value());
     }
 }
 

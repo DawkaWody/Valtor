@@ -31,7 +31,7 @@ juce::String gearText(engine::CapturedGear gear) {
 FileTexts fileTextsFor(engine::FileKind kind) {
     if (kind == engine::FileKind::neuralCapture) {
         return {
-            .loadButton = TRANS("Load capture..."),
+            .loadButton = TRANS("Load capture"),
             .removeButton = TRANS("Remove capture"),
             .dialogTitle = TRANS("Choose a Neural Amp Modeler capture"),
             .filePattern = "*.nam",
@@ -40,7 +40,7 @@ FileTexts fileTextsFor(engine::FileKind kind) {
         };
     }
     return {
-        .loadButton = TRANS("Load IR file..."),
+        .loadButton = TRANS("Load IR file"),
         .removeButton = TRANS("Use built-in"),
         .dialogTitle = TRANS("Choose an impulse response"),
         .filePattern = "*.wav",

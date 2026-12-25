@@ -1,7 +1,10 @@
+#include "tests/support/TemporaryFolder.h"
+
 #include <catch2/catch_session.hpp>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <atomic>
+#include <cstdlib>
 #include <iostream>
 
 namespace {
@@ -32,6 +35,13 @@ private:
 } // namespace
 
 int main(int argc, char* argv[]) {
+#if JUCE_LINUX
+    // Tests must neither depend on the user's own presets and settings nor change
+    // them.
+    const valtor::tests::TemporaryFolder home;
+    setenv("XDG_CONFIG_HOME", (home.path() / "config").c_str(), 1);
+    setenv("XDG_DATA_HOME", (home.path() / "data").c_str(), 1);
+#endif
     const AssertionLogger logger;
     const juce::ScopedJuceInitialiser_GUI juceRuntime;
     const int result = Catch::Session().run(argc, argv);

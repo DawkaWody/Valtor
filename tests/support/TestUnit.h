@@ -52,6 +52,8 @@ public:
 
     void setParameter(int /*index*/, float value) noexcept override { currentGain = value; }
 
+    void setQuality(engine::Quality newQuality) noexcept override { quality = newQuality; }
+
     void process(engine::AudioBlock block) noexcept override {
         ++processCount;
         lastChannelCount = block.numChannels();
@@ -70,6 +72,7 @@ public:
     int resetCount = 0;
     int processCount = 0;
     int lastChannelCount = 0;
+    engine::Quality quality = engine::Quality::normal;
 
 private:
     bool isStereo;

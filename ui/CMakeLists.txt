@@ -8,6 +8,7 @@ valtor_add_library(valtor_ui
     chain/UnitTile.cpp
     components/LevelControl.cpp
     components/LevelMeter.cpp
+    components/QualityControl.cpp
     components/TunerView.cpp
     scenes/SceneBar.cpp
     theme/ValtorLookAndFeel.cpp

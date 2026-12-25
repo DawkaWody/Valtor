@@ -28,6 +28,7 @@ MainView::MainView(
     : rig(editing.rig)
     , history(editing.history)
     , shownRevision(editing.rig.structureRevision())
+    , quality(editing.quality, editing.automation != nullptr)
     , input(TRANS("Input"), parameters, model::parameter_ids::inputLevel, sources.inputPeak)
     , output(TRANS("Output"), parameters, model::parameter_ids::outputLevel, sources.outputPeak)
     , tuner(sources.tuner)
@@ -76,6 +77,7 @@ MainView::MainView(
     setWantsKeyboardFocus(true);
     addAndMakeVisible(undoButton);
     addAndMakeVisible(redoButton);
+    addAndMakeVisible(quality);
     addAndMakeVisible(browseButton);
     addChildComponent(browser);
     addAndMakeVisible(input);
@@ -184,6 +186,7 @@ void MainView::timerCallback() {
     }
     updateScenes();
     updateHistoryButtons();
+    quality.update();
     input.updateMeter();
     output.updateMeter();
     chain.updateTiles();
@@ -201,6 +204,8 @@ void MainView::resized() {
     toolbar.removeFromLeft(toolbarGap);
     redoButton.setBounds(toolbar.removeFromLeft(toolbarButtonWidth));
     browseButton.setBounds(toolbar.removeFromRight(toolbarButtonWidth));
+    toolbar.removeFromRight(toolbarGap);
+    quality.setBounds(toolbar.removeFromRight(quality.preferredWidth()));
     area.removeFromTop(margin);
     auto levels = area.removeFromTop(levelsHeight);
     input.setBounds(levels.removeFromLeft(levelsWidth));

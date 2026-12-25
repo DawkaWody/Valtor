@@ -1,5 +1,7 @@
 #include "plugin/ValtorProcessor.h"
+#include "tests/support/TemporaryFolder.h"
 #include "ui/MainView.h"
+#include "ui/theme/ValtorLookAndFeel.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -83,6 +85,69 @@ TEST_CASE("ValtorEditor shows named scenes at the default and minimum size", "[a
     }
 
     processor.editorBeingDeleted(editor.get());
+}
+
+TEST_CASE("ValtorEditor shows a capture at the default and minimum size", "[app][editor]") {
+    ValtorProcessor processor;
+    auto& rig = processor.rigController();
+    const auto capture = rig.addUnit("amp.neuralCapture", 0);
+    REQUIRE(capture.has_value());
+    rig.selectScene(1);
+    const std::unique_ptr<juce::AudioProcessorEditor> editor{processor.createEditorAndMakeActive()};
+
+    for (const auto& [width, height, name] :
+         {std::tuple{920, 660, "capture"}, std::tuple{640, 580, "capture-minimum"}}) {
+        editor->setSize(width, height);
+        for (auto* child : editor->getChildren()) {
+            if (auto* view = dynamic_cast<valtor::ui::MainView*>(child)) {
+                view->selectUnit(*capture);
+            }
+        }
+        const auto image = editor->createComponentSnapshot(editor->getLocalBounds());
+        CHECK(image.getWidth() == width);
+        saveForReview(image, name);
+    }
+
+    processor.editorBeingDeleted(editor.get());
+}
+
+TEST_CASE("MainView shows the export quality in a DAW", "[app][editor]") {
+    class SilentHost final : public valtor::ui::AutomationHost {
+        void beginMove(int /*slot*/) override {}
+
+        void move(int /*slot*/, float /*position*/) override {}
+
+        void endMove(int /*slot*/) override {}
+    };
+
+    const valtor::tests::TemporaryFolder folder;
+    valtor::model::QualitySetting quality{folder.path() / "quality.json"};
+    SilentHost host;
+    ValtorProcessor processor;
+    valtor::ui::ValtorLookAndFeel lookAndFeel;
+    valtor::ui::MainView view{
+        processor.parameterState(),
+        {
+            .rig = processor.rigController(),
+            .history = processor.rigHistory(),
+            .automation = &host,
+            .quality = quality,
+            .libraryFolder = folder.path(),
+        },
+        {
+            .inputPeak = processor.inputMeter(),
+            .outputPeak = processor.outputMeter(),
+            .tuner = {.samples = processor.inputTap(), .sampleRate = [] { return 48000.0; }},
+        },
+    };
+    view.setLookAndFeel(&lookAndFeel);
+
+    view.setSize(640, 580);
+    const auto image = view.createComponentSnapshot(view.getLocalBounds());
+
+    CHECK(image.getWidth() == 640);
+    saveForReview(image, "daw-minimum");
+    view.setLookAndFeel(nullptr);
 }
 
 TEST_CASE("ValtorEditor shows a split at the default and minimum size", "[app][editor]") {

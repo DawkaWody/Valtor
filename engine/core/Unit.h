@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/core/AudioBlock.h"
+#include "engine/core/Quality.h"
 #include "engine/core/UnitDescription.h"
 
 #include <filesystem>
@@ -52,6 +53,11 @@ public:
     /// Sets a parameter by its position in the description. Values are clamped
     /// to the described range and changes must not cause clicks.
     virtual void setParameter(int index, float value) noexcept = 0;
+
+    /// Chooses between processor time and a cleaner sound. Called before every
+    /// block, and a change must not cause clicks or another delay. Units with
+    /// nothing to gain from it ignore it.
+    virtual void setQuality(Quality /*quality*/) noexcept {}
 
     /// Processes the audio in place. The block may have fewer channels than
     /// prepared, because the rig stays mono until a unit makes it stereo.

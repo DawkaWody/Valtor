@@ -23,6 +23,7 @@ ValtorEditor::ValtorEditor(ValtorProcessor& valtorProcessor)
               .rig = valtorProcessor.rigController(),
               .history = valtorProcessor.rigHistory(),
               .automation = valtorProcessor.automationHost(),
+              .quality = valtorProcessor.qualitySetting(),
               .libraryFolder = userDataFolder(),
           },
           {

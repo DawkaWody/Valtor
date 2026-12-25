@@ -34,6 +34,9 @@ public:
     /// Audio thread.
     void applyAutomation(int automationSlot, float position) noexcept;
 
+    /// Audio thread. Call it before every block.
+    void setQuality(Quality quality) noexcept;
+
     /// Audio thread. Does nothing if the scene is empty.
     void selectScene(int scene) noexcept;
 

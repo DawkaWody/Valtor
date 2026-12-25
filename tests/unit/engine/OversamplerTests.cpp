@@ -21,15 +21,11 @@ double sineAt(double frequency, int position, double rate) {
 
 /// One second of a sine after going up and down again with a process in between.
 template <typename Process>
-std::vector<float> oversampledSine(double frequency, Process&& process) {
-    Oversampler oversampler;
+std::vector<float> oversampledSine(int factor, double frequency, Process&& process) {
+    Oversampler oversampler{factor};
     std::vector<float> output;
     for (int i = -settlingSamples; i < static_cast<int>(sampleRate); ++i) {
-        auto samples = oversampler.upsample(sineAt(frequency, i, sampleRate));
-        for (double& sample : samples) {
-            sample = process(sample);
-        }
-        const double result = oversampler.downsample(samples);
+        const double result = oversampler.process(sineAt(frequency, i, sampleRate), process);
         if (i >= 0) {
             output.push_back(static_cast<float>(result));
         }
@@ -37,57 +33,76 @@ std::vector<float> oversampledSine(double frequency, Process&& process) {
     return output;
 }
 
+double keep(double sample) {
+    return sample;
+}
+
 double distort(double sample) {
     return std::tanh(5.0 * sample);
+}
+
+int anyFactor() {
+    return GENERATE(2, 4, 8);
 }
 
 } // namespace
 
 TEST_CASE("Oversampler keeps the audible range unchanged", "[engine][dsp]") {
     const double frequency = GENERATE(20.0, 1000.0, 10000.0, 18000.0, 20000.0);
-    CAPTURE(frequency);
+    const int factor = anyFactor();
+    CAPTURE(frequency, factor);
 
-    const auto output = oversampledSine(frequency, [](double sample) { return sample; });
+    const auto output = oversampledSine(factor, frequency, keep);
 
     CHECK_THAT(decibels(amplitudeAt(output, frequency, sampleRate)), WithinAbs(0.0, 0.01));
 }
 
 TEST_CASE("Oversampler creates no mirror images when going up", "[engine][dsp]") {
     constexpr double frequency = 15000.0;
-    constexpr double highRate = sampleRate * Oversampler::factor;
-    Oversampler oversampler;
+    const int factor = anyFactor();
+    CAPTURE(factor);
+    const double highRate = sampleRate * factor;
+    Oversampler oversampler{factor};
     std::vector<float> output;
 
     for (int i = -settlingSamples; i < static_cast<int>(sampleRate); ++i) {
-        const auto samples = oversampler.upsample(sineAt(frequency, i, sampleRate));
-        if (i >= 0) {
-            for (const double sample : samples) {
-                output.push_back(static_cast<float>(sample));
-            }
-        }
+        static_cast<void>(
+            oversampler.process(sineAt(frequency, i, sampleRate), [&output, i](double sample) {
+                if (i >= 0) {
+                    output.push_back(static_cast<float>(sample));
+                }
+                return sample;
+            })
+        );
     }
 
     CHECK_THAT(decibels(amplitudeAt(output, frequency, highRate)), WithinAbs(0.0, 0.01));
     CHECK(decibels(amplitudeAt(output, sampleRate - frequency, highRate)) < -75.0);
-    CHECK(decibels(amplitudeAt(output, sampleRate + frequency, highRate)) < -75.0);
-    CHECK(decibels(amplitudeAt(output, 2.0 * sampleRate - frequency, highRate)) < -75.0);
+    for (int multiple = 1; multiple < factor / 2; ++multiple) {
+        CAPTURE(multiple);
+        const double image = multiple * sampleRate;
+        CHECK(decibels(amplitudeAt(output, image + frequency, highRate)) < -75.0);
+        CHECK(decibels(amplitudeAt(output, image + sampleRate - frequency, highRate)) < -75.0);
+    }
 }
 
 TEST_CASE("Oversampler removes sound that would alias when going down", "[engine][dsp]") {
-    constexpr double highRate = sampleRate * Oversampler::factor;
-    // Without a filter, both would turn into a clear 4.1 kHz tone.
-    const double frequency = GENERATE(40000.0, 84100.0);
-    CAPTURE(frequency);
-    Oversampler oversampler;
+    const int factor = anyFactor();
+    const double highRate = sampleRate * factor;
+    // Without a filter, all would turn into a clear 4.1 kHz tone.
+    const double frequency = GENERATE(40000.0, 84100.0, 172300.0);
+    if (frequency > highRate / 2.0) {
+        return;
+    }
+    CAPTURE(factor, frequency);
+    Oversampler oversampler{factor};
     double peak = 0.0;
 
     for (int i = 0; i < 2 * settlingSamples; ++i) {
-        Oversampler::Samples samples{};
-        for (int j = 0; j < Oversampler::factor; ++j) {
-            samples[static_cast<std::size_t>(j)] =
-                sineAt(frequency, i * Oversampler::factor + j, highRate);
-        }
-        const double output = oversampler.downsample(samples);
+        int position = i * factor;
+        const double output = oversampler.process(0.0, [&](double /*sample*/) {
+            return sineAt(frequency, position++, highRate);
+        });
         if (i > settlingSamples) {
             peak = std::max(peak, std::abs(output));
         }
@@ -106,17 +121,19 @@ TEST_CASE("Oversampler makes a distorted high note alias much less", "[engine][d
         plain.push_back(static_cast<float>(distort(sineAt(frequency, i, sampleRate))));
     }
 
-    const auto oversampled = oversampledSine(frequency, distort);
+    const auto oversampled = oversampledSine(4, frequency, distort);
 
     const double plainAlias = decibels(amplitudeAt(plain, aliasFrequency, sampleRate));
     const double oversampledAlias = decibels(amplitudeAt(oversampled, aliasFrequency, sampleRate));
     CHECK(oversampledAlias < plainAlias - 50.0);
 }
 
-TEST_CASE("Oversampler delays the sound by less than five samples", "[engine][dsp]") {
+TEST_CASE("Oversampler delays the sound equally with every factor", "[engine][dsp]") {
     constexpr double frequency = 1000.0;
+    const int factor = anyFactor();
+    CAPTURE(factor);
 
-    const auto output = oversampledSine(frequency, [](double sample) { return sample; });
+    const auto output = oversampledSine(factor, frequency, keep);
 
     double sineShare = 0.0;
     double cosineShare = 0.0;
@@ -128,17 +145,17 @@ TEST_CASE("Oversampler delays the sound by less than five samples", "[engine][ds
     }
     const double delayCycles = std::atan2(-cosineShare, sineShare) / (2.0 * std::numbers::pi);
     const double delaySamples = delayCycles * sampleRate / frequency;
-    CHECK(delaySamples > 0.0);
-    CHECK(delaySamples < 5.0);
+    constexpr double normalDelay = 3.66;
+    CHECK_THAT(delaySamples, WithinAbs(normalDelay, 0.5));
 }
 
 TEST_CASE("Oversampler does not allocate while processing", "[engine][dsp]") {
-    Oversampler oversampler;
+    Oversampler oversampler{Oversampler::maximumFactor};
     double output = 0.0;
 
     const AllocationGuard guard;
     for (int i = 0; i < 100; ++i) {
-        output += oversampler.downsample(oversampler.upsample(0.5));
+        output += oversampler.process(0.5, keep);
     }
     const int allocations = guard.allocationCount();
 

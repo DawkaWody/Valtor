@@ -114,6 +114,10 @@ void RigChain::selectScene(int scene) noexcept {
     }
 }
 
+void RigChain::setQuality(Quality quality) noexcept {
+    forEachUnit(slots, [quality](const auto& slot) { slot->setQuality(quality); });
+}
+
 void RigChain::applyAutomation(int automationSlot, float position) noexcept {
     forEachUnit(slots, [automationSlot, position](const auto& slot) {
         slot->applyAutomation(automationSlot, position);

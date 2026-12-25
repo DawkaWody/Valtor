@@ -54,6 +54,19 @@ std::vector<ui::ParameterKnob*> visibleKnobs(const juce::Component& parent) {
     return knobs;
 }
 
+/// What screen readers say too, because a button without a title uses its text.
+std::vector<juce::String> visibleButtonTexts(const juce::Component& parent) {
+    std::vector<juce::String> texts;
+    for (const auto* child : parent.getChildren()) {
+        const auto* const button = dynamic_cast<const juce::TextButton*>(child);
+        if (button != nullptr && button->isVisible()) {
+            CHECK(button->getTitle().isEmpty());
+            texts.push_back(button->getButtonText());
+        }
+    }
+    return texts;
+}
+
 } // namespace
 
 TEST_CASE("UnitEditor can show every unit at the smallest size", "[app][units]") {
@@ -106,6 +119,25 @@ TEST_CASE("UnitEditor explains what a capture needs", "[app][units]") {
     CHECK(showsText(editor, "This file can't be used: other.nam"));
     CHECK(showsText(editor, "can't play this type of capture"));
     CHECK(juce::String{rig.units().front().file}.endsWith("full.nam"));
+}
+
+TEST_CASE("UnitEditor says which buttons affect all scenes", "[app][units]") {
+    engine::RigPlayer player;
+    model::RigController rig{player};
+    ui::UnitEditor editor{rig, nullptr};
+    editor.setSize(616, 230);
+    REQUIRE(rig.addUnit("amp.neuralCapture", 0).has_value());
+    editor.show(rig.units().front());
+    const std::vector<juce::String> plain{"Remove", "Load capture...", "Remove capture"};
+    const std::vector<juce::String> shared{
+        "Remove (all scenes)", "Load capture (all scenes)...", "Remove capture (all scenes)"
+    };
+    CHECK(visibleButtonTexts(editor) == plain);
+
+    rig.selectScene(1);
+    editor.updateValues(rig.units().front());
+
+    CHECK(visibleButtonTexts(editor) == shared);
 }
 
 TEST_CASE("ParameterKnob keeps values on a logarithmic scale", "[app][units]") {

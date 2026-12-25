@@ -1,5 +1,7 @@
 #include "engine/dsp/Oversampler.h"
 
+#include <cassert>
+
 namespace valtor::engine {
 
 namespace {
@@ -29,17 +31,29 @@ constexpr HalfBandFilter<4>::Coefficients gentleCoefficients{
 
 } // namespace
 
-Oversampler::Oversampler() noexcept
-    : outerUp(steepCoefficients)
-    , outerDown(steepCoefficients)
-    , innerUp(gentleCoefficients)
-    , innerDown(gentleCoefficients) {}
+Oversampler::InnerStage::InnerStage() noexcept
+    : up(gentleCoefficients)
+    , down(gentleCoefficients) {}
+
+Oversampler::Oversampler(int factor) noexcept
+    : numInnerStages(
+          factor == 2   ? 0
+          : factor == 4 ? 1
+                        : 2
+      )
+    , outerUp(steepCoefficients)
+    , outerDown(steepCoefficients) {
+    assert(factor == 2 || factor == 4 || factor == 8);
+}
 
 void Oversampler::reset() noexcept {
     outerUp.reset();
     outerDown.reset();
-    innerUp.reset();
-    innerDown.reset();
+    for (auto& stage : innerStages) {
+        stage.up.reset();
+        stage.down.reset();
+    }
+    heldBack = 0.0;
 }
 
 } // namespace valtor::engine

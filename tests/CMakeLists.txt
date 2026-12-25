@@ -26,6 +26,7 @@ add_executable(valtor_unit_tests
     unit/engine/PeakMeterTests.cpp
     unit/engine/PitchDetectorTests.cpp
     unit/engine/PowerAmpTests.cpp
+    unit/engine/QualityTests.cpp
     unit/engine/RateConverterTests.cpp
     unit/engine/RigChainTests.cpp
     unit/engine/RigPlayerTests.cpp
@@ -47,6 +48,7 @@ add_executable(valtor_unit_tests
     unit/model/PresetLibraryTests.cpp
     unit/model/PresetLoudnessTests.cpp
     unit/model/PresetTests.cpp
+    unit/model/QualitySettingTests.cpp
     unit/model/RigControllerTests.cpp
     unit/model/TextFileTests.cpp
     unit/model/RigHistoryTests.cpp
@@ -83,6 +85,7 @@ valtor_add_strict_sources(valtor_app_tests
     app/SafeDeviceManagerTests.cpp
     app/SceneTests.cpp
     app/SafePlaybackTests.cpp
+    app/QualityTests.cpp
     app/RigUndoTests.cpp
     app/SettingsFileTests.cpp
     app/TunerViewTests.cpp
