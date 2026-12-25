@@ -7,6 +7,7 @@
 #include "engine/units/drive/CleanBoostUnit.h"
 #include "engine/units/drive/HardClipDistortionUnit.h"
 #include "engine/units/drive/MidPushOverdriveUnit.h"
+#include "engine/units/drive/RoundFuzzUnit.h"
 #include "engine/units/dynamics/NoiseGateUnit.h"
 #include "engine/units/eq/ParametricEqUnit.h"
 #include "engine/units/reverb/RoomReverbUnit.h"
@@ -35,6 +36,7 @@ constexpr auto factories = std::to_array<UnitFactory>({
     &makeUnit<OpenBackCabinetUnit>,
     &makeUnit<ParametricEqUnit>,
     &makeUnit<RoomReverbUnit>,
+    &makeUnit<RoundFuzzUnit>,
     &makeUnit<SparklingCleanAmpUnit>,
 });
 

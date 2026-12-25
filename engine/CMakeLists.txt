@@ -30,6 +30,7 @@ valtor_add_library(valtor_engine
     dsp/QualityFade.cpp
     dsp/RateConverter.cpp
     dsp/SmoothedValue.cpp
+    dsp/TransistorPairFuzz.cpp
     neural/CaptureFile.cpp
     neural/CapturePlayer.cpp
     neural/NetworkShape.cpp
@@ -42,6 +43,7 @@ valtor_add_library(valtor_engine
     units/drive/CleanBoostUnit.cpp
     units/drive/HardClipDistortionUnit.cpp
     units/drive/MidPushOverdriveUnit.cpp
+    units/drive/RoundFuzzUnit.cpp
     units/dynamics/NoiseGateUnit.cpp
     units/eq/ParametricEqUnit.cpp
     units/reverb/RoomReverbUnit.cpp

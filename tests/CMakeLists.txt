@@ -34,12 +34,14 @@ add_executable(valtor_unit_tests
     unit/engine/RigChainTests.cpp
     unit/engine/RigPlayerTests.cpp
     unit/engine/RoomReverbUnitTests.cpp
+    unit/engine/RoundFuzzUnitTests.cpp
     unit/engine/RoutingTests.cpp
     unit/engine/SampleTapTests.cpp
     unit/engine/SignalPathTests.cpp
     unit/engine/SmoothedValueTests.cpp
     unit/engine/SparklingCleanAmpUnitTests.cpp
     unit/engine/ToneStackTests.cpp
+    unit/engine/TransistorPairFuzzTests.cpp
     unit/engine/TriodeStageTests.cpp
     unit/engine/UnitContractTests.cpp
     unit/engine/UnitSlotTests.cpp

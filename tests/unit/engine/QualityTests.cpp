@@ -5,6 +5,7 @@
 #include "engine/units/drive/CleanBoostUnit.h"
 #include "engine/units/drive/HardClipDistortionUnit.h"
 #include "engine/units/drive/MidPushOverdriveUnit.h"
+#include "engine/units/drive/RoundFuzzUnit.h"
 #include "tests/support/ToneAnalysis.h"
 #include "tests/support/UnitPlayback.h"
 
@@ -143,7 +144,8 @@ TEMPLATE_TEST_CASE(
     "[engine][quality]",
     SparklingCleanAmpUnit,
     MidPushOverdriveUnit,
-    HardClipDistortionUnit
+    HardClipDistortionUnit,
+    RoundFuzzUnit
 ) {
     constexpr Tone highNote{.frequency = 4186.0, .amplitude = 0.25};
 
@@ -160,7 +162,8 @@ TEMPLATE_TEST_CASE(
     "[engine][quality]",
     SparklingCleanAmpUnit,
     MidPushOverdriveUnit,
-    HardClipDistortionUnit
+    HardClipDistortionUnit,
+    RoundFuzzUnit
 ) {
     const auto quality = GENERATE(Quality::eco, Quality::high);
     const double frequency = GENERATE(100.0, 1000.0, 5000.0, 10000.0);
@@ -180,7 +183,8 @@ TEMPLATE_TEST_CASE(
     "[engine][quality]",
     SparklingCleanAmpUnit,
     MidPushOverdriveUnit,
-    HardClipDistortionUnit
+    HardClipDistortionUnit,
+    RoundFuzzUnit
 ) {
     const auto quality = GENERATE(Quality::eco, Quality::high);
     CAPTURE(static_cast<int>(quality));
@@ -220,7 +224,8 @@ TEMPLATE_TEST_CASE(
     "[engine][quality]",
     SparklingCleanAmpUnit,
     MidPushOverdriveUnit,
-    HardClipDistortionUnit
+    HardClipDistortionUnit,
+    RoundFuzzUnit
 ) {
     const auto parameters = TestType::staticDescription().parameters;
     const auto turnAllKnobs = [&parameters](TestType& unit) {
