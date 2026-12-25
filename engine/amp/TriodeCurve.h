@@ -11,6 +11,10 @@ struct TriodeCircuit {
     double cathodeOhms;
 };
 
+/// Amperes through a 12AX7 for voltages measured from its cathode, by Norman Koren's
+/// triode equation with his parameters (see TriodeCurve).
+[[nodiscard]] double triodePlateCurrent(double plateVolts, double gridVolts);
+
 /// Plate current of a 12AX7 with its load resistor, for every grid voltage.
 ///
 /// The tube follows Norman Koren's triode equation ("Improved vacuum tube models

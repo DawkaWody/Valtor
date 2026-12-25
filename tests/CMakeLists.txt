@@ -6,6 +6,7 @@ add_executable(valtor_unit_tests
     unit/engine/BiquadTests.cpp
     unit/engine/ParameterPositionTests.cpp
     unit/engine/CaptureFileTests.cpp
+    unit/engine/ColdClipperTests.cpp
     unit/engine/ConvolverTests.cpp
     unit/engine/DecibelsTests.cpp
     unit/engine/DelayLineTests.cpp

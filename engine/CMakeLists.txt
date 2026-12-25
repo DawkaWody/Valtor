@@ -1,5 +1,7 @@
 # The sound engine. It must not depend on JUCE.
 valtor_add_library(valtor_engine
+    amp/ColdClipper.cpp
+    amp/HighGainPreamp.cpp
     amp/PowerAmp.cpp
     amp/ToneStack.cpp
     amp/TriodeCurve.cpp
