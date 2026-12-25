@@ -38,6 +38,7 @@ valtor_add_library(valtor_engine
     units/amp/SparklingCleanAmpUnit.cpp
     units/cabinet/OpenBackCabinetUnit.cpp
     units/delay/DigitalDelayUnit.cpp
+    units/drive/CleanBoostUnit.cpp
     units/drive/MidPushOverdriveUnit.cpp
     units/dynamics/NoiseGateUnit.cpp
     units/eq/ParametricEqUnit.cpp

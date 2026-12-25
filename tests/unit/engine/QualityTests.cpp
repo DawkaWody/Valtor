@@ -2,6 +2,7 @@
 
 #include "engine/dsp/QualityFade.h"
 #include "engine/units/amp/SparklingCleanAmpUnit.h"
+#include "engine/units/drive/CleanBoostUnit.h"
 #include "engine/units/drive/MidPushOverdriveUnit.h"
 #include "tests/support/ToneAnalysis.h"
 #include "tests/support/UnitPlayback.h"
@@ -236,6 +237,25 @@ TEMPLATE_TEST_CASE(
 
     const double level = rootMeanSquare(playTone(changed, tone));
     CHECK_THAT(decibels(level / rootMeanSquare(playTone(expected, tone))), WithinAbs(0.0, 0.01));
+}
+
+TEST_CASE("Each quality of the clean boost aliases less at its limit", "[engine][quality]") {
+    constexpr Tone highNote{.frequency = 4186.0, .amplitude = 1.0};
+    const auto alias = [&highNote](Quality quality) {
+        CleanBoostUnit unit;
+        unit.prepare(spec);
+        unit.setParameter(CleanBoostUnit::boost, 20.0F);
+        unit.setQuality(quality);
+        return aliasDb(playTone(unit, highNote), highNote.frequency);
+    };
+
+    const double eco = alias(Quality::eco);
+    const double normal = alias(Quality::normal);
+    const double high = alias(Quality::high);
+
+    CAPTURE(eco, normal, high);
+    CHECK(normal < eco - 10.0);
+    CHECK(high < normal - 10.0);
 }
 
 TEST_CASE("QualityFade finishes a change before it begins the next", "[engine][quality]") {
