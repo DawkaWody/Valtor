@@ -25,10 +25,12 @@ valtor_add_library(valtor_engine
     dsp/DotProduct.cpp
     dsp/FeedbackDelayNetwork.cpp
     dsp/FeedbackDiodeClipper.cpp
+    dsp/OpAmpGainStage.cpp
     dsp/Oversampler.cpp
     dsp/QualityFade.cpp
     dsp/RateConverter.cpp
     dsp/SmoothedValue.cpp
+    dsp/TransistorPairFuzz.cpp
     neural/CaptureFile.cpp
     neural/CapturePlayer.cpp
     neural/NetworkShape.cpp
@@ -38,7 +40,10 @@ valtor_add_library(valtor_engine
     units/amp/SparklingCleanAmpUnit.cpp
     units/cabinet/OpenBackCabinetUnit.cpp
     units/delay/DigitalDelayUnit.cpp
+    units/drive/CleanBoostUnit.cpp
+    units/drive/HardClipDistortionUnit.cpp
     units/drive/MidPushOverdriveUnit.cpp
+    units/drive/RoundFuzzUnit.cpp
     units/dynamics/NoiseGateUnit.cpp
     units/dynamics/PedalCompressorUnit.cpp
     units/eq/ParametricEqUnit.cpp
