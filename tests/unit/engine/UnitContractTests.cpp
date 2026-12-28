@@ -12,6 +12,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
 
+#include <algorithm>
 #include <set>
 #include <string>
 
@@ -75,12 +76,15 @@ TEST_CASE("Every unit stays silent when it receives silence", "[engine][units][c
     CAPTURE(unit->description().id);
     unit->prepare({.sampleRate = 48000.0, .maximumBlockSize = blockSize, .numChannels = 2});
     TestAudio audio{2, blockSize};
+    float peak = 0.0F;
 
     for (int i = 0; i < numBlocks; ++i) {
+        audio.fill(0.0F); // Otherwise an amp would amplify its own output again and again.
         unit->process(audio.block());
+        peak = std::max(peak, audio.peak());
     }
 
-    CHECK(audio.peak() < 1e-6F);
+    CHECK(peak < 1e-6F);
 }
 
 TEST_CASE("Every unit survives extreme settings without allocating", "[engine][units][contract]") {
@@ -117,7 +121,7 @@ TEST_CASE("Every unit changes its quality without clicks", "[engine][units][cont
     CAPTURE(unit->description().id, static_cast<int>(from), static_cast<int>(to));
     constexpr double sampleRate = 48000.0;
     constexpr double seconds = 1.0;
-    // Too low to distort into the range where clicks are looked for.
+    // So low that most units don't distort it into the range where clicks are looked for.
     TestAudio audio{1, static_cast<int>(sampleRate * seconds)};
     audio.fillWithSine(55.0F, 0.1F, sampleRate);
     unit->prepare(
@@ -135,10 +139,19 @@ TEST_CASE("Every unit changes its quality without clicks", "[engine][units][cont
         allocations = guard.allocationCount();
     }
 
+    // Heavy distortion reaches that range, so a click must stand out from it.
+    const auto before = valtor::tests::section(audio.channel(0), 0.25, 0.49, sampleRate);
+    const auto after = valtor::tests::section(audio.channel(0), 0.75, seconds, sampleRate);
+    const float steadyPeak = std::max(
+        valtor::tests::peakAbove(before, 5000.0, sampleRate),
+        valtor::tests::peakAbove(after, 5000.0, sampleRate)
+    );
     const auto changing = valtor::tests::section(audio.channel(0), 0.45, seconds, sampleRate);
     CHECK(allocations == 0);
     CHECK(audio.isFinite());
-    CHECK(valtor::tests::peakAbove(changing, 5000.0, sampleRate) < 1e-4F);
+    CHECK(
+        valtor::tests::peakAbove(changing, 5000.0, sampleRate) < std::max(1e-4F, 1.1F * steadyPeak)
+    );
 }
 
 TEST_CASE("Every unit has the same delay in every quality", "[engine][units][contract]") {

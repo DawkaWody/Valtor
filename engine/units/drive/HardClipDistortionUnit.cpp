@@ -89,10 +89,16 @@ float levelKnobToGain(float knobValue) noexcept {
     return static_cast<float>(outputLevel * audioTaper(knobValue / knobRange, levelTaper));
 }
 
+/// Clipping to ground bends the wave so sharply that its harmonics fade slowly. At
+/// 8 times the rate too many of them would still fold back for the high quality.
+constexpr int clippingOversampling(Quality quality) noexcept {
+    return quality == Quality::high ? 16 : oversamplingFactor(quality);
+}
+
 } // namespace
 
 HardClipDistortionUnit::Circuit::Circuit(Quality quality) noexcept
-    : factor(oversamplingFactor(quality))
+    : factor(clippingOversampling(quality))
     , oversampler(factor)
     , gainStage(gainParts) {}
 

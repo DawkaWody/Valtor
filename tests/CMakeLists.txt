@@ -8,6 +8,7 @@ add_executable(valtor_unit_tests
     unit/engine/ParameterPositionTests.cpp
     unit/engine/CaptureFileTests.cpp
     unit/engine/CleanBoostUnitTests.cpp
+    unit/engine/ColdClipperTests.cpp
     unit/engine/ConvolverTests.cpp
     unit/engine/DecibelsTests.cpp
     unit/engine/DelayLineTests.cpp
@@ -21,6 +22,7 @@ add_executable(valtor_unit_tests
     unit/engine/LowFrequencyOscillatorTests.cpp
     unit/engine/MicrophoneTests.cpp
     unit/engine/MidPushOverdriveUnitTests.cpp
+    unit/engine/ModernHighGainAmpUnitTests.cpp
     unit/engine/MusicalNoteTests.cpp
     unit/engine/NeuralCaptureUnitTests.cpp
     unit/engine/NoiseGateUnitTests.cpp

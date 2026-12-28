@@ -7,18 +7,18 @@
 
 namespace valtor::engine {
 
-/// Runs a distorting process at two, four or eight times the sample rate, so that
-/// the harmonics it creates don't fold back as aliasing. For one channel.
+/// Runs a distorting process at 2, 4, 8 or 16 times the sample rate, so that the
+/// harmonics it creates don't fold back as aliasing. For one channel.
 ///
 /// Going up and down again delays low and middle frequencies by 3.7 samples at
-/// the factors 2 and 4 and by 4.1 at 8 (0.08 and 0.09 ms at 48 kHz). That is too
+/// the factors 2 and 4, by 4.1 at 8 and by 4.4 at 16 (at most 0.09 ms at 48 kHz). That is too
 /// little to need latency compensation, and so similar that the factor can change
 /// without moving the sound against a parallel path.
 class Oversampler {
 public:
-    static constexpr std::size_t maximumFactor = 8;
+    static constexpr std::size_t maximumFactor = 16;
 
-    /// The factor must be 2, 4 or 8.
+    /// The factor must be 2, 4, 8 or 16.
     explicit Oversampler(int factor) noexcept;
 
     void reset() noexcept;
@@ -84,7 +84,7 @@ private:
     std::size_t numInnerStages;
     OuterFilter outerUp;
     OuterFilter outerDown;
-    std::array<InnerStage, 2> innerStages;
+    std::array<InnerStage, 3> innerStages;
     double heldBack = 0.0;
 };
 

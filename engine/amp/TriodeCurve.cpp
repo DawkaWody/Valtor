@@ -14,26 +14,11 @@ constexpr double minimumGridVolts = -8.0;
 constexpr double maximumGridVolts = 4.0;
 constexpr std::size_t numTablePoints = 2049;
 
-/// Koren's plate current equation with his 12AX7 parameters.
-double korenPlateCurrent(double plateVolts, double gridVolts) {
-    constexpr double mu = 100.0;
-    constexpr double exponent = 1.4;
-    constexpr double kg1 = 1060.0;
-    constexpr double kp = 600.0;
-    constexpr double kvb = 300.0;
-    if (plateVolts <= 0.0) {
-        return 0.0;
-    }
-    const double inner = kp * (1.0 / mu + gridVolts / std::sqrt(kvb + plateVolts * plateVolts));
-    const double effectiveVolts = plateVolts / kp * std::log1p(std::exp(inner));
-    return 2.0 * std::pow(effectiveVolts, exponent) / kg1;
-}
-
 /// The current at which tube and load resistor agree.
 double loadLineCurrent(const TriodeCircuit& circuit, double gridVolts, double cathodeVolts) {
     const double available = circuit.supplyVolts - cathodeVolts;
     return findRootOfRising(0.0, available / circuit.plateOhms, [&](double current) {
-        return current - korenPlateCurrent(available - current * circuit.plateOhms, gridVolts);
+        return current - triodePlateCurrent(available - current * circuit.plateOhms, gridVolts);
     });
 }
 
@@ -53,6 +38,20 @@ LookupCurve makeCurrentTable(const TriodeCircuit& circuit) {
 }
 
 } // namespace
+
+double triodePlateCurrent(double plateVolts, double gridVolts) {
+    constexpr double mu = 100.0;
+    constexpr double exponent = 1.4;
+    constexpr double kg1 = 1060.0;
+    constexpr double kp = 600.0;
+    constexpr double kvb = 300.0;
+    if (plateVolts <= 0.0) {
+        return 0.0;
+    }
+    const double inner = kp * (1.0 / mu + gridVolts / std::sqrt(kvb + plateVolts * plateVolts));
+    const double effectiveVolts = plateVolts / kp * std::log1p(std::exp(inner));
+    return 2.0 * std::pow(effectiveVolts, exponent) / kg1;
+}
 
 TriodeCurve::TriodeCurve(const TriodeCircuit& triodeCircuit)
     : parts(triodeCircuit)

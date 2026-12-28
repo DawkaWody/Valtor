@@ -1,6 +1,7 @@
 // What the quality modes change, measured on the units that have them.
 
 #include "engine/dsp/QualityFade.h"
+#include "engine/units/amp/ModernHighGainAmpUnit.h"
 #include "engine/units/amp/SparklingCleanAmpUnit.h"
 #include "engine/units/drive/CleanBoostUnit.h"
 #include "engine/units/drive/HardClipDistortionUnit.h"
@@ -50,7 +51,7 @@ std::vector<float> playAt(Quality quality, const Tone& tone) {
 /// compared with the note.
 double aliasDb(const std::vector<float>& output, double frequency) {
     double sumOfSquares = 0.0;
-    for (int harmonic = 2; harmonic < 60; ++harmonic) {
+    for (int harmonic = 2; harmonic < 200; ++harmonic) {
         const double original = harmonic * frequency;
         const double folded = std::abs(original - sampleRate * std::round(original / sampleRate));
         if (original > sampleRate / 2.0 && folded < 20000.0) {
@@ -145,7 +146,8 @@ TEMPLATE_TEST_CASE(
     SparklingCleanAmpUnit,
     MidPushOverdriveUnit,
     HardClipDistortionUnit,
-    RoundFuzzUnit
+    RoundFuzzUnit,
+    ModernHighGainAmpUnit
 ) {
     constexpr Tone highNote{.frequency = 4186.0, .amplitude = 0.25};
 
@@ -153,6 +155,7 @@ TEMPLATE_TEST_CASE(
     const double normal = aliasAt<TestType>(Quality::normal, highNote);
     const double high = aliasAt<TestType>(Quality::high, highNote);
 
+    CAPTURE(eco, normal, high);
     CHECK(normal < eco - 10.0);
     CHECK(high < normal - 10.0);
 }
@@ -163,7 +166,8 @@ TEMPLATE_TEST_CASE(
     SparklingCleanAmpUnit,
     MidPushOverdriveUnit,
     HardClipDistortionUnit,
-    RoundFuzzUnit
+    RoundFuzzUnit,
+    ModernHighGainAmpUnit
 ) {
     const auto quality = GENERATE(Quality::eco, Quality::high);
     const double frequency = GENERATE(100.0, 1000.0, 5000.0, 10000.0);
@@ -184,7 +188,8 @@ TEMPLATE_TEST_CASE(
     SparklingCleanAmpUnit,
     MidPushOverdriveUnit,
     HardClipDistortionUnit,
-    RoundFuzzUnit
+    RoundFuzzUnit,
+    ModernHighGainAmpUnit
 ) {
     const auto quality = GENERATE(Quality::eco, Quality::high);
     CAPTURE(static_cast<int>(quality));
@@ -225,7 +230,8 @@ TEMPLATE_TEST_CASE(
     SparklingCleanAmpUnit,
     MidPushOverdriveUnit,
     HardClipDistortionUnit,
-    RoundFuzzUnit
+    RoundFuzzUnit,
+    ModernHighGainAmpUnit
 ) {
     const auto parameters = TestType::staticDescription().parameters;
     const auto turnAllKnobs = [&parameters](TestType& unit) {
