@@ -84,7 +84,11 @@ TEST_CASE("OpticalTremoloUnit is about as loud as the bypassed sound", "[engine]
 
     const auto gains = gainCurve(speed, intensity);
 
-    const std::vector<float> samples(gains.begin(), gains.end());
+    std::vector<float> samples;
+    samples.reserve(gains.size());
+    for (const double gain : gains) {
+        samples.push_back(static_cast<float>(gain));
+    }
     CHECK_THAT(rmsDb(samples), WithinAbs(0.0, 1.0));
 }
 
