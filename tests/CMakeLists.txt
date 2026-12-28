@@ -23,6 +23,7 @@ add_executable(valtor_unit_tests
     unit/engine/NeuralCaptureUnitTests.cpp
     unit/engine/NoiseGateUnitTests.cpp
     unit/engine/OpenBackCabinetUnitTests.cpp
+    unit/engine/OpticalTremoloUnitTests.cpp
     unit/engine/OversamplerTests.cpp
     unit/engine/ParametricEqUnitTests.cpp
     unit/engine/PathMixUnitTests.cpp

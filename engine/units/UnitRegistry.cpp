@@ -9,6 +9,7 @@
 #include "engine/units/eq/ParametricEqUnit.h"
 #include "engine/units/modulation/AnalogChorusUnit.h"
 #include "engine/units/modulation/FourStagePhaserUnit.h"
+#include "engine/units/modulation/OpticalTremoloUnit.h"
 #include "engine/units/reverb/RoomReverbUnit.h"
 #include "engine/units/utility/LevelUnit.h"
 
@@ -33,6 +34,7 @@ constexpr auto factories = std::to_array<UnitFactory>({
     &makeUnit<NeuralCaptureUnit>,
     &makeUnit<NoiseGateUnit>,
     &makeUnit<OpenBackCabinetUnit>,
+    &makeUnit<OpticalTremoloUnit>,
     &makeUnit<ParametricEqUnit>,
     &makeUnit<RoomReverbUnit>,
     &makeUnit<SparklingCleanAmpUnit>,
