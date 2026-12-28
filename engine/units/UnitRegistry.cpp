@@ -6,6 +6,7 @@
 #include "engine/units/delay/DigitalDelayUnit.h"
 #include "engine/units/drive/MidPushOverdriveUnit.h"
 #include "engine/units/dynamics/NoiseGateUnit.h"
+#include "engine/units/dynamics/PedalCompressorUnit.h"
 #include "engine/units/eq/ParametricEqUnit.h"
 #include "engine/units/modulation/AnalogChorusUnit.h"
 #include "engine/units/modulation/FourStagePhaserUnit.h"
@@ -36,6 +37,7 @@ constexpr auto factories = std::to_array<UnitFactory>({
     &makeUnit<OpenBackCabinetUnit>,
     &makeUnit<OpticalTremoloUnit>,
     &makeUnit<ParametricEqUnit>,
+    &makeUnit<PedalCompressorUnit>,
     &makeUnit<RoomReverbUnit>,
     &makeUnit<SparklingCleanAmpUnit>,
 });

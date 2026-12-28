@@ -28,6 +28,7 @@ add_executable(valtor_unit_tests
     unit/engine/ParametricEqUnitTests.cpp
     unit/engine/PathMixUnitTests.cpp
     unit/engine/PeakMeterTests.cpp
+    unit/engine/PedalCompressorUnitTests.cpp
     unit/engine/PitchDetectorTests.cpp
     unit/engine/PowerAmpTests.cpp
     unit/engine/QualityTests.cpp

@@ -40,6 +40,7 @@ valtor_add_library(valtor_engine
     units/delay/DigitalDelayUnit.cpp
     units/drive/MidPushOverdriveUnit.cpp
     units/dynamics/NoiseGateUnit.cpp
+    units/dynamics/PedalCompressorUnit.cpp
     units/eq/ParametricEqUnit.cpp
     units/modulation/AnalogChorusUnit.cpp
     units/modulation/FourStagePhaserUnit.cpp
