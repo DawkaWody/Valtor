@@ -8,6 +8,7 @@
 #include "engine/units/dynamics/NoiseGateUnit.h"
 #include "engine/units/eq/ParametricEqUnit.h"
 #include "engine/units/modulation/AnalogChorusUnit.h"
+#include "engine/units/modulation/FourStagePhaserUnit.h"
 #include "engine/units/reverb/RoomReverbUnit.h"
 #include "engine/units/utility/LevelUnit.h"
 
@@ -26,6 +27,7 @@ std::unique_ptr<Unit> makeUnit() {
 constexpr auto factories = std::to_array<UnitFactory>({
     &makeUnit<AnalogChorusUnit>,
     &makeUnit<DigitalDelayUnit>,
+    &makeUnit<FourStagePhaserUnit>,
     &makeUnit<LevelUnit>,
     &makeUnit<MidPushOverdriveUnit>,
     &makeUnit<NeuralCaptureUnit>,

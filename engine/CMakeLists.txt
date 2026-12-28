@@ -42,6 +42,7 @@ valtor_add_library(valtor_engine
     units/dynamics/NoiseGateUnit.cpp
     units/eq/ParametricEqUnit.cpp
     units/modulation/AnalogChorusUnit.cpp
+    units/modulation/FourStagePhaserUnit.cpp
     units/reverb/RoomReverbUnit.cpp
     units/utility/LevelUnit.cpp
     units/utility/PathMixUnit.cpp)
