@@ -6,7 +6,11 @@
 #include "engine/units/delay/DigitalDelayUnit.h"
 #include "engine/units/drive/MidPushOverdriveUnit.h"
 #include "engine/units/dynamics/NoiseGateUnit.h"
+#include "engine/units/dynamics/PedalCompressorUnit.h"
 #include "engine/units/eq/ParametricEqUnit.h"
+#include "engine/units/modulation/AnalogChorusUnit.h"
+#include "engine/units/modulation/FourStagePhaserUnit.h"
+#include "engine/units/modulation/OpticalTremoloUnit.h"
 #include "engine/units/reverb/RoomReverbUnit.h"
 #include "engine/units/utility/LevelUnit.h"
 
@@ -23,13 +27,17 @@ std::unique_ptr<Unit> makeUnit() {
 }
 
 constexpr auto factories = std::to_array<UnitFactory>({
+    &makeUnit<AnalogChorusUnit>,
     &makeUnit<DigitalDelayUnit>,
+    &makeUnit<FourStagePhaserUnit>,
     &makeUnit<LevelUnit>,
     &makeUnit<MidPushOverdriveUnit>,
     &makeUnit<NeuralCaptureUnit>,
     &makeUnit<NoiseGateUnit>,
     &makeUnit<OpenBackCabinetUnit>,
+    &makeUnit<OpticalTremoloUnit>,
     &makeUnit<ParametricEqUnit>,
+    &makeUnit<PedalCompressorUnit>,
     &makeUnit<RoomReverbUnit>,
     &makeUnit<SparklingCleanAmpUnit>,
 });
