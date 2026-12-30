@@ -120,6 +120,12 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 | 75 | The compressor stops boosting very quiet sound | Boosting hiss, as the real circuit does | Less noise between notes |
 | 76 | The clean boost ends at 20 dB, and boost and fuzz have extra tone knobs | Exactly the classic controls | Safer and more useful |
 | 77 | The hard-clip distortion runs at 16 times the rate in high quality | 8 times, like the overdrive | Its many high harmonics left high quality hardly cleaner than normal |
+| 78 | Takes are 32-bit float, about 2 GB per hour | 24-bit | A take can never clip and keeps every detail for changing the rig later |
+| 79 | A take stores the rig from its start | Every knob move | Simple, and moves are still heard in the finished sound |
+| 80 | Loops last up to 60 seconds, in memory reserved at the start | Unlimited | The audio thread never waits for memory. Costs 46 MB |
+| 81 | Overdubs repeat as they were heard, without correcting the delay of the device | Shifting them | What the player heard is what they played to |
+| 82 | A backing track is decoded into memory, up to 46 minutes | Reading while playing | Jumps and loops need no waiting. Costs about 23 MB a minute |
+| 83 | Users connect Valtor to other programs themselves, with help in the app | Automatic routing | Valtor never changes the sound setup of the computer |
 
 ## Risks
 

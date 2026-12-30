@@ -9,3 +9,14 @@
 | [Catch2](https://github.com/catchorg/Catch2) | 3.16.1 | BSL-1.0 | Tests only, not shipped |
 
 JUCE bundles further libraries, such as the VST3 SDK and the ASIO headers. Their licences are listed in JUCE's own `LICENSE.md`.
+
+Backing tracks are read with codecs that are part of JUCE, so they add no library of their own:
+
+| Codec | Version | Licence |
+|---|---|---|
+| WAV | JUCE's own | AGPL-3.0 |
+| FLAC (libFLAC) | 1.5.0 | BSD-3-Clause |
+| OGG Vorbis (libogg, libvorbis) | 1.3.6, 1.3.7 | BSD-3-Clause |
+| MP3, reading only | JUCE's own | AGPL-3.0 |
+
+The BSD licences require their notices to be included with released programs. The licensing programme for MP3 patents ended in 2017.

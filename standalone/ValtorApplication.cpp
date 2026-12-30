@@ -3,6 +3,8 @@
 #include "standalone/SettingsFile.h"
 #include "standalone/StandaloneView.h"
 #include "standalone/audio/AudioSession.h"
+#include "standalone/practice/BackingTrackPanel.h"
+#include "standalone/practice/BackingTrackPlayer.h"
 #include "standalone/practice/PracticePanel.h"
 #include "standalone/recorder/RecordPanel.h"
 
@@ -34,16 +36,20 @@ public:
             juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("Valtor")
         );
         takes = std::make_unique<TakeDesk>(*processor, *sessions);
+        backingTrack = std::make_unique<BackingTrackPlayer>();
         // The recorder comes first, so that it doesn't record what other tools add. The
-        // metronome stays last, so that no loop contains its clicks.
+        // backing track and metronome come last, so that no loop contains them.
         const std::vector<AudioTool*> audioTools{
-            &takes->recorder(), &takes->player(), &looper, &metronome
+            &takes->recorder(), &takes->player(), &looper, backingTrack.get(), &metronome
         };
         session = std::make_unique<AudioSession>(*processor, *settings, audioTools);
 
         std::vector<ToolPanel> panels;
         panels.push_back({TRANS("Record"), std::make_unique<RecordPanel>(*takes)});
         panels.push_back({TRANS("Practise"), makePracticePanel()});
+        panels.push_back(
+            {TRANS("Backing track"), std::make_unique<BackingTrackPanel>(*backingTrack)}
+        );
         auto view = std::make_unique<StandaloneView>(*processor, *session, std::move(panels));
         if (!sessions->unfinishedTakes().empty()) {
             view->toggleTool(0); // The first panel asks what to do with them.
@@ -52,11 +58,12 @@ public:
     }
 
     void shutdown() override {
-        // The window uses the session, and the session plays the processor.
+        // The window uses the session, and the session plays the processor and the tools.
         window.reset();
         session.reset();
         takes.reset(); // Finishes a recording, which needs the processor and settings.
         sessions.reset();
+        backingTrack.reset();
         saveSound();
         processor.reset();
         settings.reset();
@@ -90,6 +97,7 @@ private:
     std::unique_ptr<TakeDesk> takes;
     Metronome metronome;
     Looper looper{metronome};
+    std::unique_ptr<BackingTrackPlayer> backingTrack;
     std::unique_ptr<AudioSession> session;
     std::unique_ptr<MainWindow> window;
 };

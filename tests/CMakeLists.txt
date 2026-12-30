@@ -105,8 +105,11 @@ valtor_add_strict_sources(valtor_app_tests
     support/AllocationGuard.cpp
     app/AudioToolChainTests.cpp
     app/AutomationTests.cpp
+    app/BackingTrackPanelTests.cpp
+    app/BackingTrackPlayerTests.cpp
     app/BrowserViewTests.cpp
     app/ChainStripTests.cpp
+    ../standalone/LiveOutputHelp.cpp
     ../standalone/SettingsFile.cpp
     ../standalone/audio/AudioToolChain.cpp
     ../standalone/audio/SafeDeviceManager.cpp
@@ -122,6 +125,14 @@ valtor_add_strict_sources(valtor_app_tests
     ../standalone/recorder/TakeReader.cpp
     ../standalone/recorder/TakeRecorder.cpp
     ../standalone/recorder/TakeWriter.cpp
+    ../standalone/practice/BackingTrack.cpp
+    ../standalone/practice/BackingTrackPanel.cpp
+    ../standalone/practice/BackingTrackPlayer.cpp
+    ../standalone/practice/TrackDecoder.cpp
+    ../standalone/practice/TrackPlayback.cpp
+    ../standalone/practice/TrackPositionBar.cpp
+    ../standalone/practice/TrackReader.cpp
+    app/LiveOutputHelpTests.cpp
     app/Main.cpp
     app/RecordPanelTests.cpp
     app/SessionShelfTests.cpp
@@ -147,6 +158,8 @@ valtor_add_strict_sources(valtor_app_tests
     app/QualityTests.cpp
     app/RigUndoTests.cpp
     app/SettingsFileTests.cpp
+    app/TrackDecoderTests.cpp
+    app/TrackReaderTests.cpp
     app/TunerViewTests.cpp
     app/UnitEditorTests.cpp
     app/ValtorEditorTests.cpp

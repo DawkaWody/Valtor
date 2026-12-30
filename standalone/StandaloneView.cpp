@@ -1,5 +1,6 @@
 #include "standalone/StandaloneView.h"
 
+#include "standalone/AudioSettingsView.h"
 #include "ui/theme/Colours.h"
 
 #include <algorithm>
@@ -120,15 +121,10 @@ void StandaloneView::updateStatus() {
 }
 
 void StandaloneView::showAudioSettings() {
-    constexpr int width = 520;
-    constexpr int height = 420;
-    auto selector = std::make_unique<juce::AudioDeviceSelectorComponent>(
-        session.deviceManager(), 1, 1, 1, 2, false, false, false, false
-    );
-    selector->setSize(width, height);
-
     juce::DialogWindow::LaunchOptions options;
-    options.content.setOwned(selector.release());
+    options.content.setOwned(
+        std::make_unique<AudioSettingsView>(session.deviceManager()).release()
+    );
     options.dialogTitle = TRANS("Audio settings");
     options.dialogBackgroundColour = ui::colours::background;
     options.componentToCentreAround = this;
