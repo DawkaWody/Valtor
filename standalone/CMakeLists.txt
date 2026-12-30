@@ -14,9 +14,11 @@ valtor_add_strict_sources(ValtorApp
     audio/SafeDeviceManager.cpp
     audio/SafePlayback.cpp
     practice/BackingTrack.cpp
+    practice/BackingTrackPanel.cpp
     practice/BackingTrackPlayer.cpp
     practice/TrackDecoder.cpp
     practice/TrackPlayback.cpp
+    practice/TrackPositionBar.cpp
     practice/TrackReader.cpp)
 target_compile_definitions(ValtorApp PRIVATE VALTOR_VERSION="${PROJECT_VERSION}")
 target_link_libraries(ValtorApp PRIVATE
