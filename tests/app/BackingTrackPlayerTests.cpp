@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cmath>
 #include <limits>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 
@@ -40,8 +41,7 @@ BackingTrackPlayer::Status waitForFile(BackingTrackPlayer& player) {
         juce::Thread::sleep(1);
         status = player.status();
     }
-    FAIL("The file was never read");
-    return status;
+    throw std::runtime_error{"The file was never read"};
 }
 
 /// What the player adds to a silent rig, on the left side.

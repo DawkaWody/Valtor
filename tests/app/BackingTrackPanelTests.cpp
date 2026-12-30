@@ -8,6 +8,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <stdexcept>
+
 using Catch::Matchers::WithinAbs;
 using namespace valtor::standalone;
 using namespace valtor::tests;
@@ -35,15 +37,14 @@ void saveForReview(juce::Component& panel, const juce::String& name) {
     juce::PNGImageFormat{}.writeImageToStream(image, stream);
 }
 
-juce::Component& childNamed(juce::Component& panel, const juce::String& name) {
+juce::Component& childNamed(const juce::Component& panel, const juce::String& name) {
     for (auto* child : panel.getChildren()) {
         const auto* button = dynamic_cast<juce::Button*>(child);
         if (child->getTitle() == name || (button != nullptr && button->getButtonText() == name)) {
             return *child;
         }
     }
-    FAIL("There is no control named " << name);
-    return panel;
+    throw std::runtime_error{"There is no control named " + name.toStdString()};
 }
 
 void click(juce::Component& panel, const juce::String& name) {

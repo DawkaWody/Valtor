@@ -131,9 +131,9 @@ public:
         return record.keyPressed(key) || practice.keyPressed(key);
     }
 
-    void press(char character) {
-        const auto code = juce::CharacterFunctions::toUpperCase(character);
-        getPeer()->handleKeyPress({code, 0, static_cast<juce::juce_wchar>(character)});
+    void press(juce::juce_wchar letter) {
+        const int code = static_cast<int>(juce::CharacterFunctions::toUpperCase(letter));
+        getPeer()->handleKeyPress({code, 0, letter});
     }
 
 private:
