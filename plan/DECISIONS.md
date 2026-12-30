@@ -114,6 +114,12 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 | 69 | All modes report the same delay, none for oversampling, as before. High is really half a sample later than Normal in each distorting unit | Linear filters with a long, reported delay in High | A change of mode never makes the DAW realign its tracks, and paths stay aligned to within half a sample per unit |
 | 70 | A new quality is prepared unheard for 0.15 s and then fades in, inside each unit | Build a new rig and fade out and in | No gap in the sound, and echoes ring on. Both circuits run for that moment |
 | 71 | Exports in a DAW can have their own quality. At first, they sound the same as playing | High for every export | No surprises after an export. It relies on the DAW saying that it exports, which some don't. The app has no export yet |
+| 72 | Eight more sounds come before recording and practice (M4) | M4 straight away | The user found presets too alike with so few units |
+| 73 | The high-gain amp oversamples twice as far as other units | The same factors everywhere | High gain is where aliasing matters most. Differs from the general rule for quality modes |
+| 74 | Chorus, phaser, tremolo and compressor switch off with the normal short fade | Ringing out like delay and reverb | They have no tail worth keeping |
+| 75 | The compressor stops boosting very quiet sound | Boosting hiss, as the real circuit does | Less noise between notes |
+| 76 | The clean boost ends at 20 dB, and boost and fuzz have extra tone knobs | Exactly the classic controls | Safer and more useful |
+| 77 | The hard-clip distortion runs at 16 times the rate in high quality | 8 times, like the overdrive | Its many high harmonics left high quality hardly cleaner than normal |
 
 ## Risks
 

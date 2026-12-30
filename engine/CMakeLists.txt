@@ -1,5 +1,7 @@
 # The sound engine. It must not depend on JUCE.
 valtor_add_library(valtor_engine
+    amp/ColdClipper.cpp
+    amp/HighGainPreamp.cpp
     amp/PowerAmp.cpp
     amp/ToneStack.cpp
     amp/TriodeCurve.cpp
@@ -25,22 +27,32 @@ valtor_add_library(valtor_engine
     dsp/DotProduct.cpp
     dsp/FeedbackDelayNetwork.cpp
     dsp/FeedbackDiodeClipper.cpp
+    dsp/OpAmpGainStage.cpp
     dsp/Oversampler.cpp
     dsp/QualityFade.cpp
     dsp/RateConverter.cpp
     dsp/SmoothedValue.cpp
+    dsp/TransistorPairFuzz.cpp
     neural/CaptureFile.cpp
     neural/CapturePlayer.cpp
     neural/NetworkShape.cpp
     neural/NeuralModel.cpp
     units/UnitRegistry.cpp
+    units/amp/ModernHighGainAmpUnit.cpp
     units/amp/NeuralCaptureUnit.cpp
     units/amp/SparklingCleanAmpUnit.cpp
     units/cabinet/OpenBackCabinetUnit.cpp
     units/delay/DigitalDelayUnit.cpp
+    units/drive/CleanBoostUnit.cpp
+    units/drive/HardClipDistortionUnit.cpp
     units/drive/MidPushOverdriveUnit.cpp
+    units/drive/RoundFuzzUnit.cpp
     units/dynamics/NoiseGateUnit.cpp
+    units/dynamics/PedalCompressorUnit.cpp
     units/eq/ParametricEqUnit.cpp
+    units/modulation/AnalogChorusUnit.cpp
+    units/modulation/FourStagePhaserUnit.cpp
+    units/modulation/OpticalTremoloUnit.cpp
     units/reverb/RoomReverbUnit.cpp
     units/utility/LevelUnit.cpp
     units/utility/PathMixUnit.cpp)

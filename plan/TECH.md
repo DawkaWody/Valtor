@@ -70,6 +70,7 @@ JUCE 8 was the version offered in the interview. JUCE 9 is current and has the s
 | High | 8 times | 8.2% | -74 dB | -62 dB | 4.1 samples |
 
 - Aliasing is compared with the note. For low notes and clean sounds it is too quiet to hear in every mode. Eco is also up to 0.5 dB darker at 10 kHz
+- The modern high-gain amp needs more, because four tube stages in a row multiply the harmonics. It runs at 4, 8 and 16 times the sample rate. At its default knobs, one channel takes 2.6%, 5.1% and 9.8% of the same core. At full gain the same high note aliases by -43, -54 and -70 dB, and the real delay is 3.7, 4.1 and 4.4 samples
 
 ### Real-time rules
 The audio thread never allocates memory, waits for a lock, reads files or logs. Rigs, captures and IRs load on other threads and are swapped in when ready.
