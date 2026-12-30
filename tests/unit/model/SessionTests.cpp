@@ -16,7 +16,16 @@ TEST_CASE("Session survives saving and loading", "[model][session]") {
         .name = "Blues in A \xC3\xA4",
         .tempo = 92.5,
         .notes = "Two lines\nof notes",
-        .backingTrack = BackingTrack{.file = "drums.wav"},
+        .backingTrack =
+            BackingTrack{
+                .file = "drums.wav",
+                .loopStartSeconds = 12.25,
+                .loopEndSeconds = 20.5,
+                .isLooping = true,
+                .speedPercent = 75,
+                .semitones = -3,
+                .volumeDb = -9.5,
+            },
         .takes = {
             {.folder = "take-1",
              .name = "Clean",
@@ -47,6 +56,40 @@ TEST_CASE("Session loads a file of format version 1", "[model][session][compatib
     CHECK(loaded->backingTrack == BackingTrack{.file = "drums.wav"});
     REQUIRE(loaded->takes.size() == 1);
     CHECK(loaded->takes[0].rating == 5);
+}
+
+TEST_CASE(
+    "Session gives backing tracks of older files normal settings", "[model][session][compatibility]"
+) {
+    // The first version only stored the file.
+    const auto loaded = sessionFromJson(R"({
+        "formatVersion": 1, "backingTrack": {"file": "drums.wav"}})");
+
+    REQUIRE(loaded);
+    REQUIRE(loaded->backingTrack);
+    const auto& track = *loaded->backingTrack;
+    CHECK(track.file == "drums.wav");
+    CHECK(track.loopStartSeconds == 0.0);
+    CHECK_FALSE(track.loopEndSeconds);
+    CHECK_FALSE(track.isLooping);
+    CHECK(track.speedPercent == 100);
+    CHECK(track.semitones == 0);
+    CHECK(track.volumeDb == -6.0);
+}
+
+TEST_CASE("Session clamps the settings of a backing track", "[model][session]") {
+    const auto loaded = sessionFromJson(R"({"formatVersion": 1, "backingTrack": {
+        "file": "a.wav", "loopStartSeconds": -5, "loopEndSeconds": -1, "isLooping": "yes",
+        "speedPercent": 1e300, "semitones": -99, "volumeDb": 40}})");
+
+    REQUIRE(loaded);
+    const BackingTrack expected{
+        .file = "a.wav",
+        .speedPercent = BackingTrack::highestSpeed,
+        .semitones = -BackingTrack::largestShift,
+        .volumeDb = BackingTrack::highestVolumeDb,
+    };
+    CHECK(loaded->backingTrack == expected);
 }
 
 TEST_CASE("Session replaces unusable values", "[model][session]") {

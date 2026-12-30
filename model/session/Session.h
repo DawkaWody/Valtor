@@ -25,8 +25,24 @@ struct Take {
 
 /// Music to play along with.
 struct BackingTrack {
+    // The limits of the player as well.
+    static constexpr double lowestVolumeDb = -40.0;
+    static constexpr double highestVolumeDb = 6.0;
+    static constexpr double defaultVolumeDb = -6.0;
+    static constexpr int normalSpeed = 100;
+    static constexpr int lowestSpeed = 50;
+    static constexpr int highestSpeed = 150;
+    static constexpr int largestShift = 12;
+
     /// In UTF-8. A path that isn't absolute starts in the session's folder.
-    std::string file;
+    std::string file{};
+    double loopStartSeconds = 0.0;
+    /// Nothing means the end of the track.
+    std::optional<double> loopEndSeconds{};
+    bool isLooping = false;
+    int speedPercent = normalSpeed;
+    int semitones = 0;
+    double volumeDb = defaultVolumeDb;
 
     bool operator==(const BackingTrack&) const = default;
 };

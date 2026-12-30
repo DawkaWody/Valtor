@@ -15,12 +15,19 @@ using Json = nlohmann::json;
 
 constexpr int currentFormatVersion = 1;
 constexpr double longestTakeSeconds = 1.0e6;
+constexpr double longestTrackSeconds = 1.0e6;
 constexpr auto formatVersionKey = "formatVersion";
 constexpr auto nameKey = "name";
 constexpr auto tempoKey = "tempo";
 constexpr auto notesKey = "notes";
 constexpr auto backingTrackKey = "backingTrack";
 constexpr auto fileKey = "file";
+constexpr auto loopStartKey = "loopStartSeconds";
+constexpr auto loopEndKey = "loopEndSeconds";
+constexpr auto loopingKey = "isLooping";
+constexpr auto speedKey = "speedPercent";
+constexpr auto semitonesKey = "semitones";
+constexpr auto volumeKey = "volumeDb";
 constexpr auto takesKey = "takes";
 constexpr auto folderKey = "folder";
 constexpr auto recordedAtKey = "recordedAt";
@@ -39,6 +46,30 @@ numberAt(const Json& json, const char* key, double defaultValue, double minimum,
         return defaultValue;
     }
     return std::clamp(entry->get<double>(), minimum, maximum);
+}
+
+int wholeNumberAt(const Json& json, const char* key, int defaultValue, int minimum, int maximum) {
+    return static_cast<int>(std::lround(numberAt(json, key, defaultValue, minimum, maximum)));
+}
+
+bool flagAt(const Json& json, const char* key) {
+    const auto entry = json.find(key);
+    return entry != json.end() && entry->is_boolean() && entry->get<bool>();
+}
+
+Json jsonFor(const BackingTrack& track) {
+    Json json{
+        {fileKey, track.file},
+        {loopStartKey, track.loopStartSeconds},
+        {loopingKey, track.isLooping},
+        {speedKey, track.speedPercent},
+        {semitonesKey, track.semitones},
+        {volumeKey, track.volumeDb},
+    };
+    if (track.loopEndSeconds) {
+        json[loopEndKey] = *track.loopEndSeconds;
+    }
+    return json;
 }
 
 Json jsonFor(const Take& take) {
@@ -66,8 +97,7 @@ std::optional<Take> readTake(const Json& json) {
         .name = name.empty() ? folder : name,
         .recordedAt = textAt(json, recordedAtKey),
         .lengthSeconds = numberAt(json, lengthKey, 0.0, 0.0, longestTakeSeconds),
-        .rating =
-            static_cast<int>(std::lround(numberAt(json, ratingKey, 0.0, 0.0, Take::maximumRating))),
+        .rating = wholeNumberAt(json, ratingKey, 0, 0, Take::maximumRating),
     };
 }
 
@@ -92,7 +122,27 @@ std::optional<BackingTrack> readBackingTrack(const Json& json) {
         return std::nullopt;
     }
     auto file = textAt(*entry, fileKey);
-    return file.empty() ? std::nullopt : std::optional{BackingTrack{.file = std::move(file)}};
+    if (file.empty()) {
+        return std::nullopt;
+    }
+    using Track = BackingTrack;
+    const double loopStart = numberAt(*entry, loopStartKey, 0.0, 0.0, longestTrackSeconds);
+    // Without a number, or before the start, the end is that of the track.
+    const double loopEnd = numberAt(*entry, loopEndKey, 0.0, 0.0, longestTrackSeconds);
+    return Track{
+        .file = std::move(file),
+        .loopStartSeconds = loopStart,
+        .loopEndSeconds = loopEnd > loopStart ? std::optional{loopEnd} : std::nullopt,
+        .isLooping = flagAt(*entry, loopingKey),
+        .speedPercent = wholeNumberAt(
+            *entry, speedKey, Track::normalSpeed, Track::lowestSpeed, Track::highestSpeed
+        ),
+        .semitones =
+            wholeNumberAt(*entry, semitonesKey, 0, -Track::largestShift, Track::largestShift),
+        .volumeDb = numberAt(
+            *entry, volumeKey, Track::defaultVolumeDb, Track::lowestVolumeDb, Track::highestVolumeDb
+        ),
+    };
 }
 
 /// The parsed text, if it is an object of a version that this one can read.
@@ -122,7 +172,7 @@ std::string toJson(const Session& session) {
         {takesKey, Json::array()},
     };
     if (session.backingTrack) {
-        json[backingTrackKey] = {{fileKey, session.backingTrack->file}};
+        json[backingTrackKey] = jsonFor(*session.backingTrack);
     }
     for (const auto& take : session.takes) {
         json[takesKey].push_back(jsonFor(take));
