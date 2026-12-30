@@ -39,6 +39,7 @@ valtor_add_strict_sources(ValtorApp
     recorder/RecordPanel.cpp
     recorder/SessionDetails.cpp
     recorder/SessionShelf.cpp
+    recorder/SessionTrack.cpp
     recorder/TakeControls.cpp
     recorder/TakeDesk.cpp
     recorder/TakeExporter.cpp

@@ -111,6 +111,7 @@ Input > calibration > tuner tap > rig graph > master > output
 - The recorder comes first, so it hears the guitar before anything changes it. Then come the player for takes, which replaces the guitar, the looper, the backing track, and the metronome last. So neither recordings nor loops contain clicks, and loops don't contain the backing track.
 - The metronome also keeps the time. Each tool that records has its own `StartCue`, which waits for the count-in or the first note.
 - A take gets its files after it has begun. Until then its sound waits in memory, so a cancelled count-in leaves nothing on the disk.
+- Backing tracks at normal speed and pitch are played as they are. Otherwise a `StretchedReader` changes them. Its delay stays hidden, because it reads ahead in the track, past the end of a loop too. The guitar is never delayed.
 - The metronome holds the tempo. Opening a session sets it, and the open session saves it.
 - The rig is one graph. The chain and cable views are two ways to show it.
 - For now the graph has a fixed shape: a series of units that can split into two paths and merge again, several times but not inside each other. `Routing` in `engine/core` describes it for playing, saving, undo and the interface alike.
@@ -163,7 +164,7 @@ Blues in A/
     └── unfinished.json Only while recording, and after a crash
 ```
 
-- `backingTrack.file` in `session.json` names the backing track. A path that isn't absolute starts in the session's folder.
+- `backingTrack` in `session.json` holds the file, loop, speed, pitch and volume. A path that isn't absolute starts in the session's folder. Tracks are not copied, so one that is moved can't be found any more, but its entry is kept.
 - Both sound files are made complete on the disk every second. A crash or power cut costs at most the last second or so, and the next start offers the take again.
 - Changes to knobs or scenes during a take are heard in `wet.wav` but not stored in `rig.json`. If they change the delay of the rig, the rest of `wet.wav` is off by the difference.
 - Recording stops by itself while 100 MB are still free, so that the session can be saved.

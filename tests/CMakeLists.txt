@@ -120,6 +120,7 @@ valtor_add_strict_sources(valtor_app_tests
     ../standalone/recorder/RecordPanel.cpp
     ../standalone/recorder/SessionDetails.cpp
     ../standalone/recorder/SessionShelf.cpp
+    ../standalone/recorder/SessionTrack.cpp
     ../standalone/recorder/TakeControls.cpp
     ../standalone/recorder/TakeDesk.cpp
     ../standalone/recorder/TakeExporter.cpp
@@ -139,6 +140,7 @@ valtor_add_strict_sources(valtor_app_tests
     app/Main.cpp
     app/RecordPanelTests.cpp
     app/SessionShelfTests.cpp
+    app/SessionTrackTests.cpp
     app/TakeDeskTests.cpp
     app/TakeExporterTests.cpp
     app/TakePlayerTests.cpp
