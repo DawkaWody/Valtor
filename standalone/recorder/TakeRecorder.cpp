@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <memory>
 #include <utility>
 
 namespace valtor::standalone {
@@ -17,11 +19,12 @@ constexpr int shutdownMs = 10000;
 
 } // namespace
 
-TakeRecorder::TakeRecorder(Options recorderOptions)
+TakeRecorder::TakeRecorder(Metronome& metronome, Options recorderOptions)
     : Thread("Valtor recorder")
     , options(std::move(recorderOptions))
     , dryFifo(1, fifoCapacity)
     , wetFifo(TakeWriter::numWetChannels, fifoCapacity)
+    , cue(metronome)
     , chunk(1 + TakeWriter::numWetChannels, chunkSize) {
     startThread();
 }
@@ -33,34 +36,54 @@ TakeRecorder::~TakeRecorder() {
     stopThread(shutdownMs);
 }
 
-void TakeRecorder::start(RecordingFiles files, int rigLatencySamples) {
+void TakeRecorder::start(int rigLatencySamples) {
     if (isRecording()) {
         return;
     }
-    destination = std::move(files);
-    latency = std::max(0, rigLatencySamples);
+    setRigLatency(rigLatencySamples);
     recordingRate = deviceRate.load();
     dryFifo.reset();
     wetFifo.reset();
-    wetSamplesToSkip = latency;
+    hasBegun = false;
     numDry = 0;
     numWet = 0;
     samplesRecorded = 0;
+    place = Place::unknown;
     reason = noReasonYet;
-    stage.store(Stage::opening, std::memory_order_release);
+    lastHeardMs = juce::Time::getMillisecondCounter();
+    stage.store(Stage::waiting, std::memory_order_release);
+    notify();
+}
+
+bool TakeRecorder::needsFiles() const {
+    return isRecording() && samplesRecorded.load() > 0 && place.load() == Place::unknown;
+}
+
+void TakeRecorder::provideFiles(std::optional<RecordingFiles> files) {
+    if (!needsFiles()) {
+        return;
+    }
+    if (files) {
+        destination = std::move(*files);
+        place.store(Place::known, std::memory_order_release);
+    } else {
+        end(EndReason::writingFailed);
+        place.store(Place::missing, std::memory_order_release);
+    }
     notify();
 }
 
 void TakeRecorder::stop() {
-    // While the files are still being opened, the recording ends without a sound.
-    auto expected = Stage::recording;
-    if (!stage.compare_exchange_strong(expected, Stage::stopping) && expected == Stage::opening) {
-        end(EndReason::stopped);
+    for (auto now = stage.load(); now == Stage::waiting || now == Stage::recording;) {
+        if (stage.compare_exchange_weak(now, Stage::stopping)) {
+            return;
+        }
     }
 }
 
 void TakeRecorder::finishWithoutAudio() {
     end(EndReason::audioStopped);
+    provideFiles(std::nullopt);
     while (isRecording()) {
         notify();
         sleep(1);
@@ -82,8 +105,8 @@ bool TakeRecorder::isHearing() const {
 }
 
 bool TakeRecorder::isActive() const {
-    const auto now = stage.load();
-    return now == Stage::opening || now == Stage::recording || now == Stage::stopping;
+    const auto now = stage.load(std::memory_order_acquire);
+    return now == Stage::waiting || now == Stage::recording || now == Stage::stopping;
 }
 
 void TakeRecorder::end(EndReason why) noexcept {
@@ -97,26 +120,74 @@ void TakeRecorder::end(EndReason why) noexcept {
     }
 }
 
-void TakeRecorder::prepare(double newSampleRate, int /*maximumBlockSize*/) {
+void TakeRecorder::prepare(double newSampleRate, int maximumBlockSize) {
     // The files can't continue at another rate, and there is a gap in any case.
     end(EndReason::audioStopped);
     deviceRate = newSampleRate;
     isBlockRecorded = false;
+    cue.prepare(newSampleRate);
+    lookBack = static_cast<int>(std::ceil(StartCue::maximumLookBackSeconds * newSampleRate));
+    const int longestStart = maximumBlockSize + lookBack;
+    recentDry.prepare(longestStart);
+    recentWet.prepare(longestStart);
+    startSound.setSize(TakeWriter::numWetChannels, longestStart);
 }
 
 void TakeRecorder::beforeRig(std::span<float> guitar) noexcept {
     inputPeak.push(guitar);
     lastHeardMs.store(juce::Time::getMillisecondCounter(), std::memory_order_relaxed);
     hasHeard.store(true, std::memory_order_relaxed);
+    const int numSamples = static_cast<int>(guitar.size());
+    const std::array<float*, 1> channel{guitar.data()};
+    recentDry.push({channel.data(), 1, numSamples});
 
     const auto now = stage.load(std::memory_order_acquire);
-    isBlockRecorded = now == Stage::recording || now == Stage::stopping;
-    if (now != Stage::recording) {
-        return;
+    if (now != Stage::waiting) {
+        cue.cancel();
+    } else if (!cue.isArmed()) {
+        cue.arm();
     }
-    const std::array<const float*, 1> channels{guitar.data()};
-    const int numSamples = static_cast<int>(guitar.size());
-    if (dryFifo.push(channels.data(), numSamples)) {
+    const auto start = cue.findStart(guitar);
+
+    isBlockRecorded = false;
+    if (start) {
+        beginRecording(*start, numSamples);
+    } else if (now == Stage::recording) {
+        isBlockRecorded = true;
+        pushDry(guitar.data(), numSamples);
+    } else if (now == Stage::stopping) {
+        isBlockRecorded = hasBegun;
+        if (!hasBegun) {
+            end(EndReason::stopped);
+        }
+    }
+}
+
+void TakeRecorder::beginRecording(int start, int numSamples) noexcept {
+    auto expected = Stage::waiting;
+    if (!stage.compare_exchange_strong(expected, Stage::recording)) {
+        return; // Cancelled just now. The next block ends it.
+    }
+    const int first = std::max(start, -lookBack);
+    wetStart = first + latency.load();
+    hasBegun = true;
+    isBlockRecorded = true;
+    collect(recentDry, numSamples - first);
+    pushDry(startSound.getReadPointer(0), numSamples - first);
+}
+
+void TakeRecorder::collect(const RecentAudio& recent, int numFrames) noexcept {
+    float* left = startSound.getWritePointer(0);
+    float* right = startSound.getWritePointer(1);
+    for (int i = 0; i < numFrames; ++i) {
+        const auto frame = recent.framesAgo(numFrames - i);
+        left[i] = frame[0];
+        right[i] = frame[1];
+    }
+}
+
+void TakeRecorder::pushDry(const float* samples, int numSamples) noexcept {
+    if (dryFifo.push(&samples, numSamples)) {
         numDry += numSamples;
         samplesRecorded.store(numDry, std::memory_order_relaxed);
     } else {
@@ -126,6 +197,7 @@ void TakeRecorder::beforeRig(std::span<float> guitar) noexcept {
 }
 
 void TakeRecorder::afterRig(engine::AudioBlock output) noexcept {
+    recentWet.push(output);
     if (!isBlockRecorded) {
         return;
     }
@@ -134,17 +206,14 @@ void TakeRecorder::afterRig(engine::AudioBlock output) noexcept {
         return;
     }
     // The start of the guitar arrives late by the delay of the rig, and so does its end.
-    const int skipped = std::min(wetSamplesToSkip, output.numSamples());
-    wetSamplesToSkip -= skipped;
-    const auto missing = numDry - numWet;
-    const int numSamples =
-        static_cast<int>(std::min<juce::int64>(output.numSamples() - skipped, missing));
-    const auto left = output.channel(0);
-    const auto right = output.channel(output.numChannels() > 1 ? 1 : 0);
-    const std::array<const float*, TakeWriter::numWetChannels> channels{
-        left.data() + skipped, right.data() + skipped
-    };
-    if (!wetFifo.push(channels.data(), numSamples)) {
+    if (wetStart >= output.numSamples()) {
+        wetStart -= output.numSamples();
+        return;
+    }
+    const int numNew = output.numSamples() - std::exchange(wetStart, 0);
+    collect(recentWet, numNew);
+    const int numSamples = static_cast<int>(std::min<juce::int64>(numNew, numDry - numWet));
+    if (!wetFifo.push(startSound.getArrayOfReadPointers(), numSamples)) {
         end(EndReason::diskTooSlow);
         return;
     }
@@ -166,29 +235,40 @@ void TakeRecorder::run() {
     }
 }
 
+bool TakeRecorder::isFinished() const {
+    // Sound that was recorded already waits for its files.
+    return !isActive() &&
+           (place.load() != Place::unknown || samplesRecorded.load() == 0 || threadShouldExit());
+}
+
 void TakeRecorder::record() {
-    juce::int64 length = 0;
-    {
-        TakeWriter writer{destination, recordingRate, options.freeSpace};
-        auto expected = Stage::opening;
-        stage.compare_exchange_strong(expected, Stage::recording, std::memory_order_acq_rel);
-        lastHeardMs = juce::Time::getMillisecondCounter();
-        while (isActive()) {
-            writeReadySamples(writer);
-            if (writer.status() == TakeWriter::Status::diskFull) {
+    std::unique_ptr<TakeWriter> writer;
+    for (bool isLast = false; !isLast;) {
+        isLast = isFinished(); // Asked first, so that the last samples are written.
+        if (writer == nullptr && place.load(std::memory_order_acquire) == Place::known) {
+            writer = std::make_unique<TakeWriter>(destination, recordingRate, options.freeSpace);
+        }
+        if (writer != nullptr) {
+            writeReadySamples(*writer);
+            if (writer->status() == TakeWriter::Status::diskFull) {
                 end(EndReason::diskFull);
-            } else if (writer.status() == TakeWriter::Status::failed) {
+            } else if (writer->status() == TakeWriter::Status::failed) {
                 end(EndReason::writingFailed);
-            } else if (
-                juce::Time::getMillisecondCounter() - lastHeardMs.load() > options.patienceMs
-            ) {
-                end(EndReason::audioStopped);
             }
+        }
+        const auto heardMs = lastHeardMs.load();
+        if (static_cast<int>(juce::Time::getMillisecondCounter() - heardMs) > options.patienceMs) {
+            end(EndReason::audioStopped);
+        }
+        if (!isLast) {
             wait(diskIntervalMs);
         }
-        writeReadySamples(writer);
-        writer.secure();
-        length = writer.numSamples();
+    }
+    juce::int64 length = 0;
+    if (writer != nullptr) {
+        writer->secure();
+        length = writer->numSamples();
+        writer.reset();
     }
     {
         const juce::ScopedLock lock{resultLock};

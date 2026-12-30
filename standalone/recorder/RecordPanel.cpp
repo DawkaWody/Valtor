@@ -9,6 +9,8 @@ namespace valtor::standalone {
 
 namespace {
 
+constexpr auto startKey = "recorderStart";
+
 constexpr int refreshesPerSecond = 20;
 constexpr int secondsBetweenDiskChecks = 2;
 constexpr double lowDiskSeconds = 600.0;
@@ -17,8 +19,10 @@ constexpr int topRowHeight = 28;
 constexpr int noticeHeight = 24;
 constexpr int listRowHeight = 20;
 constexpr int gap = 4;
-constexpr int recordWidth = 84;
-constexpr int levelWidth = 60;
+constexpr int startHeight = 24;
+constexpr int startLabelWidth = 44;
+constexpr int recordWidth = 90;
+constexpr int levelWidth = 56;
 constexpr int levelInset = 9;
 constexpr int clockWidth = 160;
 constexpr int newWidth = 50;
@@ -38,8 +42,9 @@ juce::String timeLeftText(double seconds) {
 
 } // namespace
 
-RecordPanel::RecordPanel(TakeDesk& takeDesk)
+RecordPanel::RecordPanel(TakeDesk& takeDesk, juce::PropertiesFile& settings)
     : desk(takeDesk)
+    , start(takeDesk.recorder().startCue(), settings, startKey)
     , takeControls(takeDesk)
     , details(takeDesk) {
     addTopRow();
@@ -48,6 +53,10 @@ RecordPanel::RecordPanel(TakeDesk& takeDesk)
     takeList.setTitle(TRANS("Takes"));
     takeList.setColour(juce::ListBox::backgroundColourId, ui::colours::background);
     addAndMakeVisible(takeList);
+    startLabel.setText(TRANS("Start"), juce::dontSendNotification);
+    addAndMakeVisible(startLabel);
+    start.setTitle(TRANS("Start of the recording"));
+    addAndMakeVisible(start);
     takeControls.onEdited = [this] { showTakes(); };
     addAndMakeVisible(takeControls);
     details.onChanged = [this] {
@@ -71,13 +80,10 @@ RecordPanel::~RecordPanel() {
 }
 
 void RecordPanel::addTopRow() {
-    recordButton.setButtonText(TRANS("Record"));
     recordButton.setColour(juce::TextButton::buttonOnColourId, ui::colours::warning);
-    recordButton.onClick = [this] {
-        details.commit();
-        desk.toggleRecording();
-        refresh();
-    };
+    recordButton.setTriggeredOnMouseDown(true); // The moment of the press counts.
+    recordButton.setTooltip(TRANS("Starts and ends a take, or cancels the count-in. Key: R"));
+    recordButton.onClick = [this] { toggleRecording(); };
     level.setTitle(TRANS("Level of the guitar"));
     clock.setMinimumHorizontalScale(0.7F);
     sessionList.setTitle(TRANS("Session"));
@@ -94,7 +100,7 @@ void RecordPanel::addTopRow() {
         setDetailsOpen(true);
     };
     detailsButton.setButtonText(TRANS("Details"));
-    detailsButton.setTooltip(TRANS("Name, tempo and notes of the session"));
+    detailsButton.setTooltip(TRANS("Name and notes of the session"));
     detailsButton.setClickingTogglesState(true);
     detailsButton.onClick = [this] { setDetailsOpen(detailsButton.getToggleState()); };
     for (juce::Component* child :
@@ -121,6 +127,21 @@ void RecordPanel::addNoticeRow() {
     };
     addChildComponent(yesButton);
     addChildComponent(noButton);
+}
+
+void RecordPanel::toggleRecording() {
+    details.commit();
+    desk.toggleRecording();
+    refresh();
+}
+
+bool RecordPanel::keyPressed(const juce::KeyPress& key) {
+    return keys.handle(key, [this](juce::juce_wchar letter) {
+        if (letter == 'r') {
+            toggleRecording();
+        }
+        return letter == 'r';
+    });
 }
 
 void RecordPanel::openSession() {
@@ -160,8 +181,11 @@ void RecordPanel::showTakes() {
 }
 
 void RecordPanel::refresh() {
+    keys.update();
     const int numTakes = getNumRows();
-    if (desk.update()) {
+    const bool hasNews = desk.update();
+    const bool isWaiting = desk.recorder().isWaiting();
+    if (hasNews) {
         showSessions();
         if (!details.hasKeyboardFocus(true)) { // Keeps what is being typed.
             details.refresh();
@@ -170,11 +194,20 @@ void RecordPanel::refresh() {
         if (getNumRows() > numTakes) {
             takeList.selectRow(getNumRows() - 1);
         }
+    }
+    if (isWaiting) {
+        showWaiting();
+    } else if (hasNews || wasWaiting) {
         showNotice();
     }
+    wasWaiting = isWaiting;
     const bool isRecording = desk.isRecording();
     recordButton.setToggleState(isRecording, juce::dontSendNotification);
-    recordButton.setButtonText(isRecording ? TRANS("Stop") : TRANS("Record"));
+    recordButton.setButtonText(
+        isWaiting     ? TRANS("Cancel (R)")
+        : isRecording ? TRANS("Stop (R)")
+                      : TRANS("Record (R)")
+    );
     sessionList.setEnabled(!isRecording);
     newButton.setEnabled(!isRecording);
     details.setFolderButtonEnabled(!isRecording);
@@ -200,6 +233,19 @@ void RecordPanel::showClock() {
     clock.setColour(
         juce::Label::textColourId, isLow ? ui::colours::warning : ui::colours::quietText
     );
+}
+
+void RecordPanel::showWaiting() {
+    const int beatsLeft = desk.recorder().startCue().beatsLeft();
+    const auto text = beatsLeft > 0 ? TRANS("Recording starts in") + " " + juce::String{beatsLeft}
+                      : start.isOnFirstNote() ? TRANS("Play to start the recording")
+                                              : juce::String{};
+    notice.setText(text, juce::dontSendNotification);
+    notice.setTooltip({});
+    notice.setColour(juce::Label::textColourId, ui::colours::accent);
+    yesButton.setVisible(false);
+    noButton.setVisible(false);
+    resized();
 }
 
 void RecordPanel::showNotice() {
@@ -309,7 +355,12 @@ void RecordPanel::resized() {
     notice.setBounds(bottom);
 
     area = area.reduced(0, gap);
-    takeList.setBounds(area.removeFromLeft((area.getWidth() * 2) / 5));
+    auto left = area.removeFromLeft((area.getWidth() * 2) / 5);
+    auto startRow = left.removeFromBottom(startHeight);
+    startLabel.setBounds(startRow.removeFromLeft(startLabelWidth));
+    start.setBounds(startRow);
+    left.removeFromBottom(gap / 2);
+    takeList.setBounds(left);
     area.removeFromLeft(gap);
     takeControls.setBounds(area);
     details.setBounds(area);

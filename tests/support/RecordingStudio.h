@@ -1,6 +1,8 @@
 #pragma once
 
 #include "standalone/audio/AudioToolChain.h"
+#include "standalone/practice/Looper.h"
+#include "standalone/practice/Metronome.h"
 #include "standalone/recorder/TakeDesk.h"
 #include "tests/support/FakeAudioDevice.h"
 #include "tests/support/SoundFiles.h"
@@ -14,8 +16,8 @@
 
 namespace valtor::tests {
 
-/// Everything around a TakeDesk as in the app, with a device that plays on request and
-/// all files in a temporary folder.
+/// Everything around a TakeDesk as in the app, with all tools in their real order, a device that
+/// plays on request and all files in a temporary folder.
 class RecordingStudio {
 public:
     static constexpr int blockSize = 64;
@@ -35,7 +37,7 @@ public:
     /// Starts the part of the app that records. Used again, it is the next start.
     void openDesk() {
         shelf = std::make_unique<standalone::SessionShelf>(
-            settings, sessionsFolder(), [this](const juce::File& file) {
+            settings, sessionsFolder(), metronome, [this](const juce::File& file) {
                 const auto trash = toFile(folder.path() / "trash");
                 return hasTrash && trash.createDirectory().wasOk() &&
                        file.moveFileTo(trash.getNonexistentChildFile("take", ""));
@@ -44,13 +46,17 @@ public:
         desk = std::make_unique<standalone::TakeDesk>(
             processor,
             *shelf,
+            metronome,
             standalone::TakeRecorder::Options{
                 .patienceMs = 3600000, .freeSpace = [this](const juce::File&) { return freeBytes; }
             }
         );
         player.setProcessor(&processor);
         chain = std::make_unique<standalone::AudioToolChain>(
-            player, std::vector<standalone::AudioTool*>{&desk->recorder(), &desk->player()}
+            player,
+            std::vector<standalone::AudioTool*>{
+                &desk->recorder(), &desk->player(), &looper, &metronome
+            }
         );
         chain->audioDeviceAboutToStart(&device);
     }
@@ -104,6 +110,8 @@ public:
     plugin::ValtorProcessor processor;
     FakeAudioDevice device{48000.0, blockSize};
     juce::AudioProcessorPlayer player;
+    standalone::Metronome metronome;
+    standalone::Looper looper{metronome};
     std::unique_ptr<standalone::SessionShelf> shelf;
     std::unique_ptr<standalone::TakeDesk> desk;
     std::unique_ptr<standalone::AudioToolChain> chain;

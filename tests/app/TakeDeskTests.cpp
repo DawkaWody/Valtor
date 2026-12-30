@@ -6,6 +6,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <algorithm>
+
 using Catch::Matchers::WithinAbs;
 using valtor::standalone::TakeDesk;
 using valtor::standalone::TakePlayer;
@@ -227,4 +229,53 @@ TEST_CASE("TakeDesk refuses to record on a full disk", "[app][recorder]") {
     CHECK(studio.desk->notice().isWarning);
     CHECK(studio.shelf->session().takes.empty());
     CHECK(studio.desk->secondsLeftOnDisk() <= 0.0);
+}
+
+TEST_CASE("TakeDesk counts in and keeps the clicks out of the take", "[app][recorder]") {
+    RecordingStudio studio;
+    studio.guitarLevel = 0.0F;
+    studio.metronome.setTempo(300.0);
+    studio.metronome.setVolumeDb(0.0F);
+    studio.metronome.setOn(true);
+    studio.desk->recorder().startCue().setCountInBars(1);
+    studio.playBlock();
+    float loudestClick = 0.0F;
+
+    studio.desk->toggleRecording();
+    studio.playUntil([&] { return studio.desk->recorder().startCue().beatsLeft() > 0; });
+    CHECK(studio.desk->recorder().isWaiting());
+    CHECK_FALSE(studio.sessionsFolder().exists());
+    studio.playUntil([&] {
+        loudestClick = std::max(loudestClick, std::ranges::max(studio.left));
+        return studio.desk->recorder().seconds() > 0.5;
+    });
+    studio.desk->toggleRecording();
+    studio.playUntil([&] { return !studio.desk->isRecording(); });
+
+    CHECK(loudestClick > 0.1F);
+    const auto wet =
+        readSound(valtor::standalone::toFile(studio.shelf->filesOf(firstTake(studio)).wet));
+    REQUIRE((wet.size() == 2 && wet[0].size() > 24000));
+    CHECK(std::ranges::all_of(wet[0], [](float sample) { return sample == 0.0F; }));
+    CHECK(std::ranges::all_of(wet[1], [](float sample) { return sample == 0.0F; }));
+}
+
+TEST_CASE("TakeDesk cancels a recording that waits and leaves no files", "[app][recorder]") {
+    RecordingStudio studio;
+    studio.guitarLevel = 0.0F;
+    studio.desk->recorder().startCue().setStartOnFirstNote();
+    studio.playBlock();
+    studio.desk->toggleRecording();
+    studio.playUntil([&] { return studio.desk->recorder().isWaiting(); });
+
+    SECTION("by the user") {
+        studio.desk->toggleRecording();
+        studio.playUntil([&] { return !studio.desk->isRecording(); });
+        CHECK_FALSE(studio.desk->notice().isWarning);
+    }
+    SECTION("by closing the app") {
+        studio.closeDesk();
+    }
+
+    CHECK_FALSE(studio.sessionsFolder().exists());
 }

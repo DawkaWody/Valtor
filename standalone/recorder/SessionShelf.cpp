@@ -30,10 +30,14 @@ juce::File toFile(const std::filesystem::path& path) {
 }
 
 SessionShelf::SessionShelf(
-    juce::PropertiesFile& settingsFile, const juce::File& defaultFolder, MoveToTrash trash
+    juce::PropertiesFile& settingsFile,
+    const juce::File& defaultFolder,
+    Metronome& metronomeToUse,
+    MoveToTrash trash
 )
     : settings(settingsFile)
     , defaultRoot(defaultFolder)
+    , metronome(metronomeToUse)
     , moveToTrash(std::move(trash)) {
     scan();
     startNew();
@@ -53,7 +57,17 @@ juce::File SessionShelf::root() const {
     return juce::File::isAbsolutePath(chosen) ? juce::File{chosen} : defaultRoot;
 }
 
+void SessionShelf::saveTempo() {
+    const double tempo = metronome.tempo();
+    if (currentFolder && !juce::approximatelyEqual(current.tempo, tempo)) {
+        current.tempo = tempo;
+        // The tempo alone is not worth a message when the disk is full.
+        static_cast<void>(currentFolder->save(current));
+    }
+}
+
 void SessionShelf::setRoot(const juce::File& folder) {
+    saveTempo();
     settings.setValue(rootKey, folder.getFullPathName());
     scan();
     startNew();
@@ -107,6 +121,7 @@ bool SessionShelf::open(int index) {
     if (index < 0 || std::cmp_greater_equal(index, entries.size())) {
         return false;
     }
+    saveTempo();
     const auto folder = entries[static_cast<std::size_t>(index)].folder;
     auto session = folder.load();
     if (!session) {
@@ -118,18 +133,20 @@ bool SessionShelf::open(int index) {
 
 void SessionShelf::show(const model::SessionFolder& folder, model::Session session) {
     current = std::move(session);
+    metronome.setTempo(current.tempo);
     currentFolder = folder;
     settings.setValue(lastSessionKey, toFile(folder.path()).getFullPathName());
 }
 
 void SessionShelf::startNew() {
+    saveTempo();
     const auto names = sessionNames();
     const auto today = TRANS("Session") + " " + juce::Time::getCurrentTime().formatted("%Y-%m-%d");
     auto name = today;
     for (int number = 2; names.contains(name); ++number) {
         name = today + " (" + juce::String(number) + ")";
     }
-    current = model::Session{.name = name.toStdString()};
+    current = model::Session{.name = name.toStdString(), .tempo = metronome.tempo()};
     currentFolder.reset();
 }
 
@@ -150,6 +167,7 @@ bool SessionShelf::edit(const std::function<void(model::Session&)>& change) {
     if (changed == current) {
         return true;
     }
+    changed.tempo = metronome.tempo();
     const auto* folder = savedFolder();
     if (folder == nullptr || !folder->save(changed)) {
         return false;
@@ -167,6 +185,7 @@ std::optional<model::Take> SessionShelf::beginTake(const std::string& rigJson) {
     if (folder == nullptr) {
         return std::nullopt;
     }
+    saveTempo();
     return folder->beginTake(
         TRANS("Take").toStdString(),
         juce::Time::getCurrentTime().toISO8601(true).toStdString(),
@@ -175,6 +194,7 @@ std::optional<model::Take> SessionShelf::beginTake(const std::string& rigJson) {
 }
 
 bool SessionShelf::finishTake(const model::Take& take) {
+    current.tempo = metronome.tempo();
     return currentFolder && currentFolder->finishTake(current, take);
 }
 
@@ -212,6 +232,7 @@ bool SessionShelf::keepUnfinishedTake() {
     if (unfinished.empty()) {
         return false;
     }
+    saveTempo();
     const auto kept = unfinished.front();
     auto session = kept.folder.load();
     if (!session || !kept.folder.finishTake(*session, kept.take)) {
