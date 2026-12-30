@@ -47,7 +47,7 @@ juce::Component& childNamed(const juce::Component& panel, const juce::String& na
     throw std::runtime_error{"There is no control named " + name.toStdString()};
 }
 
-void click(juce::Component& panel, const juce::String& name) {
+void click(const juce::Component& panel, const juce::String& name) {
     auto& button = dynamic_cast<juce::Button&>(childNamed(panel, name));
     REQUIRE(button.isEnabled());
     if (button.getClickingTogglesState()) {

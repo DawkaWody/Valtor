@@ -132,8 +132,9 @@ public:
     }
 
     void press(juce::juce_wchar letter) {
-        const int code = static_cast<int>(juce::CharacterFunctions::toUpperCase(letter));
-        getPeer()->handleKeyPress({code, 0, letter});
+        getPeer()->handleKeyPress(
+            {static_cast<int>(juce::CharacterFunctions::toUpperCase(letter)), 0, letter}
+        );
     }
 
 private:
