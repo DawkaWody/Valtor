@@ -97,7 +97,9 @@ std::string SessionTrack::pathFor(const juce::File& file) const {
     // Relative, so that the folder can be moved or copied as a whole.
     const auto folder = desk.sessions().openFolder();
     if (folder != juce::File{} && file.isAChildOf(folder)) {
-        return file.getRelativePathFrom(folder).replaceCharacter('\\', '/').toStdString();
+        return file.getRelativePathFrom(folder)
+            .replaceCharacter(juce::File::getSeparatorChar(), '/')
+            .toStdString();
     }
     return file.getFullPathName().toStdString();
 }

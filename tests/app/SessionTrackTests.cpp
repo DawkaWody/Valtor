@@ -163,3 +163,19 @@ TEST_CASE("A backing track inside the session's folder moves with it", "[app][re
     CHECK(rig.player->status().file == inside);
     CHECK(rig.session().backingTrack->file == "drums.wav");
 }
+
+#if !JUCE_WINDOWS
+TEST_CASE("A backing track may have a backslash in its name", "[app][recorder]") {
+    Rig rig;
+    REQUIRE(rig.studio.shelf->edit([](Session& session) { session.notes = "Riff"; }));
+    const auto inside = rig.studio.shelf->openFolder().getChildFile("a\\b.wav");
+    REQUIRE(rig.openTrack("a.wav").copyFileTo(inside));
+
+    rig.player->open(inside);
+    waitForFile(*rig.player);
+    rig.wait();
+    rig.restart();
+
+    CHECK(rig.player->status().file == inside);
+}
+#endif

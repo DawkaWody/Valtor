@@ -126,6 +126,12 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 | 81 | Overdubs repeat as they were heard, without correcting the delay of the device | Shifting them | What the player heard is what they played to |
 | 82 | A backing track is decoded into memory, up to 46 minutes | Reading while playing | Jumps and loops need no waiting. Costs about 23 MB a minute |
 | 83 | Users connect Valtor to other programs themselves, with help in the app | Automatic routing | Valtor never changes the sound setup of the computer |
+| 84 | The metronome and the open session share one tempo | A tempo for each | One number to set. Opening a session brings its tempo back |
+| 85 | Signalsmith Stretch with Signalsmith Linear changes the speed and pitch of backing tracks. Approved by the user | Another library, or none | MIT licence, headers only, no allocation while playing, about 3% of a processor core |
+| 86 | Speed goes from 50 to 150% and pitch up to 12 semitones each way, both in whole steps. A new file resets both | Finer steps | Whole steps keep loops exactly in time |
+| 87 | At normal speed and pitch, a backing track bypasses the library | Always use it | The track stays exactly as it was recorded |
+| 88 | A session stores where its backing track is, not a copy. Paths inside the session's folder are relative | Copying the track | Saves space, but a moved track has to be opened again |
+| 89 | Sessions remember the loop, speed, pitch and volume of the track, but not the position. Choosing a track in a new session creates its folder | Also storing the position | Practice usually starts at the beginning or the loop |
 
 ## Risks
 
