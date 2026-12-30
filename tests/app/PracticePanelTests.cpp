@@ -218,3 +218,14 @@ TEST_CASE("PracticePanel draws all states at the smallest width", "[app][practic
     }
     panel->setLookAndFeel(nullptr);
 }
+
+TEST_CASE("PracticePanel shows and remembers the tempo of an opened session", "[app][practice]") {
+    PanelFixture fixture;
+    const auto panel = fixture.open();
+
+    fixture.tools.metronome.setTempo(92.0);
+    fixture.run(*panel);
+
+    CHECK(controlTitled<juce::Slider>(*panel, "Tempo").getValue() == 92.0);
+    CHECK(fixture.settings.getIntValue("metronomeTempo") == 92);
+}

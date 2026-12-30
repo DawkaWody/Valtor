@@ -14,12 +14,14 @@ valtor_add_strict_sources(ValtorApp
     audio/SafeDeviceManager.cpp
     audio/SafePlayback.cpp
     practice/BeatLights.cpp
+    practice/LetterKeys.cpp
     practice/LoopMemory.cpp
     practice/Looper.cpp
     practice/Metronome.cpp
     practice/NoteDetector.cpp
     practice/PracticePanel.cpp
     practice/RecentAudio.cpp
+    practice/StartChoice.cpp
     practice/StartCue.cpp
     practice/TapTempo.cpp
     practice/TempoGrid.cpp
