@@ -68,6 +68,19 @@ add_executable(valtor_unit_tests
     unit/model/RigStateTests.cpp
     unit/model/SceneTests.cpp
     unit/model/SplitTests.cpp
+    unit/practice/LooperTests.cpp
+    unit/practice/MetronomeTests.cpp
+    unit/practice/NoteDetectorTests.cpp
+    unit/practice/StartCueTests.cpp
+    unit/practice/TapTempoTests.cpp
+    ../standalone/practice/LoopMemory.cpp
+    ../standalone/practice/Looper.cpp
+    ../standalone/practice/Metronome.cpp
+    ../standalone/practice/NoteDetector.cpp
+    ../standalone/practice/RecentAudio.cpp
+    ../standalone/practice/StartCue.cpp
+    ../standalone/practice/TapTempo.cpp
+    ../standalone/practice/TempoGrid.cpp
     unit/support/AllocationGuardTests.cpp)
 target_compile_options(valtor_unit_tests PRIVATE ${VALTOR_STRICT_OPTIONS})
 target_link_libraries(valtor_unit_tests PRIVATE
@@ -87,6 +100,7 @@ endif()
 # Tests of the plugin processor and interface, which need JUCE.
 juce_add_console_app(valtor_app_tests)
 valtor_add_strict_sources(valtor_app_tests
+    support/AllocationGuard.cpp
     app/AudioToolChainTests.cpp
     app/AutomationTests.cpp
     app/BrowserViewTests.cpp
@@ -97,6 +111,17 @@ valtor_add_strict_sources(valtor_app_tests
     ../standalone/audio/SafePlayback.cpp
     app/Main.cpp
     app/MicrophonePanelTests.cpp
+    app/PracticePanelTests.cpp
+    ../standalone/practice/BeatLights.cpp
+    ../standalone/practice/LoopMemory.cpp
+    ../standalone/practice/Looper.cpp
+    ../standalone/practice/Metronome.cpp
+    ../standalone/practice/NoteDetector.cpp
+    ../standalone/practice/PracticePanel.cpp
+    ../standalone/practice/RecentAudio.cpp
+    ../standalone/practice/StartCue.cpp
+    ../standalone/practice/TapTempo.cpp
+    ../standalone/practice/TempoGrid.cpp
     app/SafeDeviceManagerTests.cpp
     app/SceneTests.cpp
     app/SafePlaybackTests.cpp

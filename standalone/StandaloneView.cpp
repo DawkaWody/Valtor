@@ -2,6 +2,8 @@
 
 #include "ui/theme/Colours.h"
 
+#include <algorithm>
+
 namespace valtor::standalone {
 
 namespace {
@@ -85,7 +87,10 @@ void StandaloneView::resized() {
 }
 
 bool StandaloneView::keyPressed(const juce::KeyPress& key) {
-    return editor->keyPressed(key);
+    const bool isToolKey = std::ranges::any_of(tools, [&key](const ToolPanel& tool) {
+        return tool.content->keyPressed(key);
+    });
+    return isToolKey || editor->keyPressed(key);
 }
 
 void StandaloneView::toggleTool(std::size_t index) {

@@ -29,7 +29,8 @@ public:
     void paint(juce::Graphics& graphics) override;
     void resized() override;
 
-    /// Passes keys on to the editor, wherever in the window the focus is.
+    /// Passes keys on to the tools, open or not, and then to the editor, wherever
+    /// in the window the focus is.
     bool keyPressed(const juce::KeyPress& key) override;
 
     /// Opens a tool panel and closes the others, or closes the one that is open.
