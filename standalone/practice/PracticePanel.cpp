@@ -3,7 +3,6 @@
 #include "ui/theme/Colours.h"
 
 #include <algorithm>
-#include <array>
 #include <initializer_list>
 
 namespace valtor::standalone {
@@ -33,17 +32,6 @@ constexpr auto looperVolumeKey = "looperVolume";
 constexpr auto startKey = "looperStart";
 constexpr auto wholeBarsKey = "looperWholeBars";
 
-/// The choices for the start. A count-in has its number of bars plus one, because
-/// zero would mean that nothing is chosen.
-constexpr int startAtOnceId = 1;
-constexpr int startOnFirstNoteId = 100;
-constexpr std::array countInBars{1, 2, 4};
-
-bool isStartId(int id) {
-    return id == startAtOnceId || id == startOnFirstNoteId ||
-           std::ranges::any_of(countInBars, [id](int bars) { return id == startAtOnceId + bars; });
-}
-
 void describe(juce::Button& button, const juce::String& text, const juce::String& hint) {
     button.setButtonText(text);
     button.setTooltip(hint);
@@ -55,7 +43,8 @@ void describe(juce::Button& button, const juce::String& text, const juce::String
 PracticePanel::PracticePanel(const PracticeServices& practiceServices)
     : services(practiceServices)
     , lastBlockCount(practiceServices.looper.blockCount())
-    , updatesWithoutSound(updatesUntilSilent) {
+    , updatesWithoutSound(updatesUntilSilent)
+    , start(practiceServices.looper.startCue(), practiceServices.settings, startKey) {
     setUpMetronome();
     setUpDelays();
     setUpLooper();
@@ -193,23 +182,7 @@ void PracticePanel::setUpLooper() {
     services.looper.setVolumeDb(static_cast<float>(looperVolume.getValue()));
 
     startLabel.setText(TRANS("Start"), juce::dontSendNotification);
-    start.addItem(TRANS("At once"), startAtOnceId);
-    for (const int bars : countInBars) {
-        const auto unit = bars == 1 ? TRANS("bar count-in") : TRANS("bars count-in");
-        start.addItem(juce::String{bars} + " " + unit, startAtOnceId + bars);
-    }
-    start.addItem(TRANS("On the first note"), startOnFirstNoteId);
     start.setTitle(TRANS("Start of the loop"));
-    start.setTooltip(TRANS("When recording begins after you press Record"));
-    const int savedStart = services.settings.getIntValue(startKey, startAtOnceId);
-    start.setSelectedId(
-        isStartId(savedStart) ? savedStart : startAtOnceId, juce::dontSendNotification
-    );
-    start.onChange = [this] {
-        services.settings.setValue(startKey, start.getSelectedId());
-        applyStart();
-    };
-    applyStart();
 
     const auto barsHint =
         TRANS("Makes the loop a whole number of bars long, in the tempo of the metronome");
@@ -225,28 +198,8 @@ void PracticePanel::setUpLooper() {
     status.setMinimumHorizontalScale(0.7F);
 }
 
-void PracticePanel::applyStart() {
-    if (start.getSelectedId() == startOnFirstNoteId) {
-        services.looper.startCue().setStartOnFirstNote();
-    } else {
-        services.looper.startCue().setCountInBars(start.getSelectedId() - startAtOnceId);
-    }
-}
-
 bool PracticePanel::keyPressed(const juce::KeyPress& key) {
-    const auto modifiers = key.getModifiers();
-    if (modifiers.isCtrlDown() || modifiers.isAltDown() || modifiers.isCommandDown()) {
-        return false;
-    }
-    const int code = key.getKeyCode();
-    if (code == heldKey && juce::KeyPress::isKeyCurrentlyDown(code)) {
-        return true; // The keyboard repeats a key that is held down.
-    }
-    if (!runShortcut(juce::CharacterFunctions::toLowerCase(static_cast<juce::juce_wchar>(code)))) {
-        return false;
-    }
-    heldKey = code;
-    return true;
+    return keys.handle(key, [this](juce::juce_wchar letter) { return runShortcut(letter); });
 }
 
 bool PracticePanel::runShortcut(juce::juce_wchar letter) {
@@ -304,8 +257,11 @@ void PracticePanel::send(Looper::Command command) {
 }
 
 void PracticePanel::update() {
-    if (heldKey != 0 && !juce::KeyPress::isKeyCurrentlyDown(heldKey)) {
-        heldKey = 0;
+    keys.update();
+    // Opening a session changes the tempo as well.
+    if (!juce::exactlyEqual(tempo.getValue(), services.metronome.tempo())) {
+        tempo.setValue(services.metronome.tempo(), juce::dontSendNotification);
+        services.settings.setValue(tempoKey, tempo.getValue());
     }
     const auto blockCount = services.looper.blockCount();
     updatesWithoutSound =

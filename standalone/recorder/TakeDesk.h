@@ -35,6 +35,7 @@ public:
     TakeDesk(
         plugin::ValtorProcessor& liveProcessor,
         SessionShelf& sessionShelf,
+        Metronome& metronome,
         TakeRecorder::Options recorderOptions = {}
     );
     /// Keeps a take that is still being recorded. The audio device must be closed.
@@ -58,9 +59,10 @@ public:
     [[nodiscard]] Notice notice() const;
     void answer(bool isYes);
 
-    [[nodiscard]] bool isRecording() const { return recordedTake.has_value(); }
+    /// Also true while the recorder waits for the count-in or the first note.
+    [[nodiscard]] bool isRecording() const { return isBusy; }
 
-    /// Starts a take in the open session, or ends it.
+    /// Starts a take in the open session, ends it, or cancels it while it waits.
     void toggleRecording();
 
     /// Plays a take, or stops if it plays already in this way.
@@ -92,6 +94,7 @@ public:
 
 private:
     void tell(const juce::String& text, bool isWarning = false, Question question = Question::none);
+    void beginTake();
     void finishRecording(const TakeRecorder::Result& result);
     void finishExport(const TakeExporter::Result& result);
     void finishRemoval(SessionShelf::Removal removal, Question ifTrashFailed);
@@ -106,6 +109,8 @@ private:
     TakeExporter exporter;
     Notice latest;
     bool hasNews = false;
+    bool isBusy = false;
+    /// Nothing until the recording has begun, so that waiting leaves no files.
     std::optional<model::Take> recordedTake;
     std::string playedTake;
     TakePlayer::Mode playedMode = TakePlayer::Mode::throughRig;

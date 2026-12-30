@@ -9,7 +9,8 @@
 
 namespace valtor::standalone {
 
-/// The name, tempo and notes of the open session, and the folder of all sessions.
+/// The name and notes of the open session, and the folder of all sessions. Its tempo is
+/// that of the metronome.
 class SessionDetails final : public juce::Component {
 public:
     explicit SessionDetails(TakeDesk& takeDesk);
@@ -34,8 +35,6 @@ private:
     TakeDesk& desk;
     juce::Label nameLabel;
     juce::TextEditor name;
-    juce::Label tempoLabel;
-    juce::TextEditor tempo;
     juce::TextEditor notes;
     juce::TextButton folderButton;
     std::unique_ptr<juce::FileChooser> chooser;

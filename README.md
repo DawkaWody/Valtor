@@ -34,7 +34,7 @@ The strip shows your rig from guitar to speakers. Click a unit to see its knobs,
 
 In a DAW, press **Automate...** on a unit to choose which of its knobs the DAW can move. They then appear in the DAW under their own names.
 
-**Record** opens the recorder. A take keeps your dry guitar, the finished sound and the rig as it was at the start; later changes to knobs and scenes are heard, but not stored as settings. To change the sound afterwards, select the take, press **Load its rig** if you want to start from it, then **Play through rig**, with **Loop** if you like, and turn the knobs. **Export...** writes the take as it was recorded or with the current rig. Sessions are kept in `Music/Valtor`, or in the folder chosen under **Details**.
+**Record** opens the recorder. Press **Record** or R. **Start** chooses whether the take begins at once, after a count-in, or with your first note; pressing again while it waits cancels it. A take keeps your dry guitar, the finished sound and the rig as it was at the start; later changes to knobs and scenes are heard, but not stored as settings. To change the sound afterwards, select the take, press **Load its rig** if you want to start from it, then **Play through rig**, with **Loop** if you like, and turn the knobs. **Export...** writes the take as it was recorded or with the current rig. Each session remembers the tempo of the metronome. Sessions are kept in `Music/Valtor`, or in the folder chosen under **Details**.
 
 On Windows, use an ASIO driver made for your interface if there is one. Otherwise choose **Windows Audio (Exclusive Mode)** and the smallest buffer that doesn't crackle. Plug your headphones into the same interface as the guitar.
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "model/session/SessionFolder.h"
+#include "standalone/practice/Metronome.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 
@@ -16,6 +17,10 @@ namespace valtor::standalone {
 ///
 /// Every change is saved at once. A new session gets its folder with the first change or
 /// take, so that looking around leaves nothing behind.
+///
+/// The tempo of the open session is that of the metronome. Opening a session sets the
+/// metronome, and a new one takes over its tempo. A changed tempo is saved with the next
+/// change or take, or when the session is left.
 class SessionShelf {
 public:
     using MoveToTrash = std::function<bool(const juce::File&)>;
@@ -33,8 +38,16 @@ public:
     SessionShelf(
         juce::PropertiesFile& settingsFile,
         const juce::File& defaultFolder,
+        Metronome& metronomeToUse,
         MoveToTrash trash = [](const juce::File& file) { return file.moveToTrash(); }
     );
+
+    ~SessionShelf() { saveTempo(); }
+
+    SessionShelf(const SessionShelf&) = delete;
+    SessionShelf& operator=(const SessionShelf&) = delete;
+    SessionShelf(SessionShelf&&) = delete;
+    SessionShelf& operator=(SessionShelf&&) = delete;
 
     /// Where sessions are kept.
     [[nodiscard]] juce::File root() const;
@@ -54,6 +67,7 @@ public:
     bool open(int index);
     void startNew();
 
+    /// Its tempo may be older than that of the metronome.
     [[nodiscard]] const model::Session& session() const { return current; }
 
     /// Changes the open session and saves it. If that fails, nothing changes.
@@ -83,6 +97,7 @@ private:
     };
 
     void scan();
+    void saveTempo();
     void show(const model::SessionFolder& folder, model::Session session);
     /// The folder of the open session, made if necessary. Nothing if that fails.
     [[nodiscard]] const model::SessionFolder* savedFolder();
@@ -90,6 +105,7 @@ private:
 
     juce::PropertiesFile& settings;
     juce::File defaultRoot;
+    Metronome& metronome;
     MoveToTrash moveToTrash;
     std::vector<Entry> entries;
     std::vector<UnfinishedTake> unfinished;

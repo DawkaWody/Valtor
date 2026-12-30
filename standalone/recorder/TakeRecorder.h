@@ -2,11 +2,14 @@
 
 #include "engine/analysis/PeakMeter.h"
 #include "standalone/audio/AudioTool.h"
+#include "standalone/practice/RecentAudio.h"
+#include "standalone/practice/StartCue.h"
 #include "standalone/recorder/AudioFifo.h"
 #include "standalone/recorder/TakeWriter.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <algorithm>
 #include <atomic>
 #include <optional>
 #include <span>
@@ -17,6 +20,9 @@ namespace valtor::standalone {
 ///
 /// It must be the first tool, so that it hears the guitar before other tools change it
 /// and the rig before they add to it. A thread of its own writes to the disk.
+///
+/// The files can come after the start: until then, the sound waits in memory. So nothing
+/// is written for a recording that is cancelled during the count-in.
 class TakeRecorder final : public AudioTool, private juce::Thread {
 public:
     enum class EndReason {
@@ -36,30 +42,49 @@ public:
 
     struct Options {
         /// Without any sound for so long, the recording ends.
-        juce::uint32 patienceMs = 1000;
+        int patienceMs = 1000;
         TakeWriter::FreeSpace freeSpace = [](const juce::File& file) {
             return file.getBytesFreeOnVolume();
         };
     };
 
-    TakeRecorder()
-        : TakeRecorder(Options{}) {}
+    /// The metronome clicks the count-in. It must outlive this object.
+    explicit TakeRecorder(Metronome& metronome)
+        : TakeRecorder(metronome, Options{}) {}
 
-    explicit TakeRecorder(Options recorderOptions);
+    TakeRecorder(Metronome& metronome, Options recorderOptions);
     ~TakeRecorder() override;
 
-    /// Starts recording. The delay is that of the rig: the finished sound is moved
-    /// forward by it, so that both files play in time. Does nothing while recording.
-    void start(RecordingFiles files, int rigLatencySamples);
+    /// How recordings start.
+    [[nodiscard]] StartCue& startCue() { return cue; }
 
-    /// Ends the recording as soon as the delayed end of the sound has arrived.
+    /// Waits for the cue and then records. Does nothing while recording.
+    void start(int rigLatencySamples);
+
+    /// The delay of the rig when the recording begins. The finished sound is moved
+    /// forward by it, so that both files play in time.
+    void setRigLatency(int samples) { latency = std::max(0, samples); }
+
+    /// Whether sound is recorded already and provideFiles() has to be called soon.
+    [[nodiscard]] bool needsFiles() const;
+
+    /// Says where the recording goes. Nothing means that there is no such place, which
+    /// ends the recording.
+    void provideFiles(std::optional<RecordingFiles> files);
+
+    /// Ends the recording as soon as the delayed end of the sound has arrived, or stops
+    /// waiting for the cue.
     void stop();
 
-    /// Ends the recording at once. Only when no audio is running.
+    /// Ends the recording at once. Only when no audio is running. Without files, the
+    /// recording is lost.
     void finishWithoutAudio();
 
-    /// True until the files are finished.
+    /// True from start() until the files are finished.
     [[nodiscard]] bool isRecording() const { return stage.load() != Stage::idle; }
+
+    /// Whether the cue hasn't come yet.
+    [[nodiscard]] bool isWaiting() const { return stage.load() == Stage::waiting; }
 
     /// The result of a recording, once after it has ended.
     [[nodiscard]] std::optional<Result> takeResult();
@@ -84,12 +109,18 @@ private:
     /// start() leaves idle, and the disk thread goes back to it once the files are
     /// finished. In between, whoever notices a reason first ends the recording. The
     /// audio thread touches the buffers and counters only while recording or stopping.
-    enum class Stage { idle, opening, recording, stopping, ended };
+    enum class Stage { idle, waiting, recording, stopping, ended };
+    enum class Place { unknown, known, missing };
 
     static constexpr int noReasonYet = -1;
 
     void run() override;
     void record();
+    [[nodiscard]] bool isFinished() const;
+    void beginRecording(int start, int numSamples) noexcept;
+    void pushDry(const float* samples, int numSamples) noexcept;
+    /// Copies the newest frames to startSound.
+    void collect(const RecentAudio& recent, int numFrames) noexcept;
     void writeReadySamples(TakeWriter& writer);
     void end(EndReason why) noexcept;
     [[nodiscard]] bool isActive() const;
@@ -106,14 +137,25 @@ private:
     AudioFifo wetFifo;
     std::atomic<juce::int64> samplesRecorded{0};
 
-    // Set by start() while the other threads are idle.
+    std::atomic<int> latency{0};
+    /// Published by the place.
     RecordingFiles destination;
-    int latency = 0;
+    std::atomic<Place> place{Place::unknown};
+    /// Set by start() while the disk thread is idle.
     double recordingRate = 0.0;
 
-    // Audio thread, or start() while nothing is recorded.
+    // Audio thread, or prepare() while no audio runs, or start() while nothing is
+    // recorded.
+    StartCue cue;
+    RecentAudio recentDry;
+    RecentAudio recentWet;
+    juce::AudioBuffer<float> startSound;
+    int lookBack = 0;
     bool isBlockRecorded = false;
-    int wetSamplesToSkip = 0;
+    bool hasBegun = false;
+    /// The first sample of the finished sound to record, counted from the start of the
+    /// next block. Below zero, it comes from recentWet.
+    int wetStart = 0;
     juce::int64 numDry = 0;
     juce::int64 numWet = 0;
 

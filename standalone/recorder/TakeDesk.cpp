@@ -37,12 +37,13 @@ juce::String textFor(TakeRecorder::EndReason reason) {
 TakeDesk::TakeDesk(
     plugin::ValtorProcessor& liveProcessor,
     SessionShelf& sessionShelf,
+    Metronome& metronome,
     TakeRecorder::Options recorderOptions
 )
     : processor(liveProcessor)
     , shelf(sessionShelf)
     , options(std::move(recorderOptions))
-    , takeRecorder(options) {
+    , takeRecorder(metronome, options) {
     if (shelf.numUnreadable() > 0) {
         tell(
             TRANS(
@@ -57,6 +58,7 @@ TakeDesk::TakeDesk(
 
 TakeDesk::~TakeDesk() {
     if (isRecording()) {
+        update(); // A recording that has just begun still needs its files.
         takeRecorder.finishWithoutAudio();
         update();
     }
@@ -83,6 +85,10 @@ TakeDesk::Notice TakeDesk::notice() const {
 }
 
 bool TakeDesk::update() {
+    takeRecorder.setRigLatency(processor.getLatencySamples());
+    if (takeRecorder.needsFiles()) {
+        beginTake();
+    }
     if (const auto result = takeRecorder.takeResult()) {
         finishRecording(*result);
     }
@@ -145,33 +151,44 @@ void TakeDesk::toggleRecording() {
         tell(TRANS("Turn the sound on first, at the top left."), true);
         return;
     }
+    takeRecorder.start(processor.getLatencySamples());
+    isBusy = true;
+    tell({});
+}
+
+void TakeDesk::beginTake() {
     juce::MemoryBlock rig;
     processor.getStateInformation(rig);
     const auto take = shelf.beginTake(rig.toString().toStdString());
     if (!take) {
-        tell(notSaved(), true);
+        takeRecorder.provideFiles(std::nullopt);
         return;
     }
     recordedTake = take;
     const auto files = shelf.filesOf(*take);
-    takeRecorder.start(
-        {
+    takeRecorder.provideFiles(
+        RecordingFiles{
             .dry = toFile(files.dry),
             .wet = toFile(files.wet),
             .others = {toFile(files.rig), toFile(files.unfinished)},
-        },
-        processor.getLatencySamples()
+        }
     );
     tell(TRANS("Recording. The take keeps the rig as it was at the start."));
 }
 
 void TakeDesk::finishRecording(const TakeRecorder::Result& result) {
+    isBusy = false;
+    const auto reason = textFor(result.reason);
     if (!recordedTake) {
+        if (result.reason == TakeRecorder::EndReason::stopped) {
+            tell(TRANS("The recording was cancelled."));
+        } else {
+            tell(TRANS("Nothing was recorded.") + " " + reason, true);
+        }
         return;
     }
     auto take = *recordedTake;
     recordedTake.reset();
-    const auto reason = textFor(result.reason);
     const bool isWarning = result.reason != TakeRecorder::EndReason::stopped;
     if (result.seconds <= 0.0) {
         shelf.abandonTake(take);

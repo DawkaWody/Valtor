@@ -16,10 +16,11 @@ struct Shelf {
     juce::PropertiesFile settings{
         toFile(folder.path() / "test.settings"), juce::PropertiesFile::Options{}
     };
+    valtor::standalone::Metronome metronome;
     juce::File root = toFile(folder.path() / "sessions");
 
     [[nodiscard]] SessionShelf open() {
-        return SessionShelf{settings, root, [](const juce::File&) { return false; }};
+        return SessionShelf{settings, root, metronome, [](const juce::File&) { return false; }};
     }
 };
 
@@ -32,7 +33,7 @@ TEST_CASE("SessionShelf creates nothing before the first change", "[app][recorde
     CHECK_FALSE(shelf.session().name.empty());
     CHECK(shelf.openIndex() == -1);
     CHECK_FALSE(test.root.exists());
-    REQUIRE(shelf.edit([](Session& session) { session.tempo = 90.0; }));
+    REQUIRE(shelf.edit([](Session& session) { session.notes = "Riff"; }));
 
     CHECK(shelf.openIndex() == 0);
     CHECK(test.root.getNumberOfChildFiles(juce::File::findDirectories) == 1);
@@ -107,4 +108,38 @@ TEST_CASE("SessionShelf changes nothing if saving fails", "[app][recorder]") {
     CHECK_FALSE(shelf.beginTake("{}"));
 
     CHECK(shelf.session() == before);
+}
+
+TEST_CASE("SessionShelf keeps one tempo for session and metronome", "[app][recorder]") {
+    Shelf test;
+    test.metronome.setTempo(87.0);
+    {
+        auto shelf = test.open();
+        REQUIRE(shelf.edit([](Session& session) { session.name = "A"; }));
+        test.metronome.setTempo(92.0); // Saved when the session is left.
+        shelf.startNew();
+        CHECK(test.metronome.tempo() == 92.0);
+        REQUIRE(shelf.edit([](Session& session) { session.name = "B"; }));
+        test.metronome.setTempo(140.0); // Saved when the app is closed.
+    }
+    test.metronome.setTempo(200.0);
+
+    auto shelf = test.open();
+    CHECK(shelf.session().name == "B");
+    CHECK(test.metronome.tempo() == 140.0);
+    REQUIRE(shelf.open(0));
+
+    CHECK(shelf.session().name == "A");
+    CHECK(test.metronome.tempo() == 92.0);
+}
+
+TEST_CASE("SessionShelf creates no session for a tempo alone", "[app][recorder]") {
+    Shelf test;
+    {
+        auto shelf = test.open();
+        test.metronome.setTempo(66.0);
+        REQUIRE(shelf.edit([](Session&) {}));
+    }
+
+    CHECK_FALSE(test.root.exists());
 }

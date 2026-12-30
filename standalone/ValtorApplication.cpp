@@ -31,11 +31,14 @@ public:
 
         processor = std::make_unique<plugin::ValtorProcessor>();
         restoreSound();
+        // It sets the tempo of the last time, before a session brings its own.
+        auto practicePanel = makePracticePanel();
         sessions = std::make_unique<SessionShelf>(
             *settings,
-            juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("Valtor")
+            juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("Valtor"),
+            metronome
         );
-        takes = std::make_unique<TakeDesk>(*processor, *sessions);
+        takes = std::make_unique<TakeDesk>(*processor, *sessions, metronome);
         backingTrack = std::make_unique<BackingTrackPlayer>();
         // The recorder comes first, so that it doesn't record what other tools add. The
         // backing track and metronome come last, so that no loop contains them.
@@ -45,8 +48,8 @@ public:
         session = std::make_unique<AudioSession>(*processor, *settings, audioTools);
 
         std::vector<ToolPanel> panels;
-        panels.push_back({TRANS("Record"), std::make_unique<RecordPanel>(*takes)});
-        panels.push_back({TRANS("Practise"), makePracticePanel()});
+        panels.push_back({TRANS("Record"), std::make_unique<RecordPanel>(*takes, *settings)});
+        panels.push_back({TRANS("Practise"), std::move(practicePanel)});
         panels.push_back(
             {TRANS("Backing track"), std::make_unique<BackingTrackPanel>(*backingTrack)}
         );
@@ -93,10 +96,10 @@ private:
 
     std::unique_ptr<juce::PropertiesFile> settings;
     std::unique_ptr<plugin::ValtorProcessor> processor;
-    std::unique_ptr<SessionShelf> sessions;
-    std::unique_ptr<TakeDesk> takes;
     Metronome metronome;
     Looper looper{metronome};
+    std::unique_ptr<SessionShelf> sessions;
+    std::unique_ptr<TakeDesk> takes;
     std::unique_ptr<BackingTrackPlayer> backingTrack;
     std::unique_ptr<AudioSession> session;
     std::unique_ptr<MainWindow> window;

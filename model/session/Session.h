@@ -33,8 +33,9 @@ struct BackingTrack {
 
 /// What belongs to one piece of music.
 struct Session {
-    static constexpr double minimumTempo = 20.0;
-    static constexpr double maximumTempo = 400.0;
+    /// The same limits as the metronome, which plays this tempo.
+    static constexpr double minimumTempo = 30.0;
+    static constexpr double maximumTempo = 300.0;
     static constexpr double defaultTempo = 120.0;
 
     std::string name{};

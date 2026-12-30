@@ -4,8 +4,10 @@
 #include "model/rig/DelayTempo.h"
 #include "model/rig/RigController.h"
 #include "standalone/practice/BeatLights.h"
+#include "standalone/practice/LetterKeys.h"
 #include "standalone/practice/Looper.h"
 #include "standalone/practice/Metronome.h"
+#include "standalone/practice/StartChoice.h"
 #include "standalone/practice/TapTempo.h"
 
 #include <juce_data_structures/juce_data_structures.h>
@@ -53,13 +55,12 @@ private:
     void tapTempo();
     void setDelays(model::EchoLength length);
     void send(Looper::Command command);
-    void applyStart();
     void updateLooperButtons(LooperState state);
     [[nodiscard]] juce::String looperText(LooperState state) const;
 
     PracticeServices services;
     TapTempo taps;
-    int heldKey = 0;
+    LetterKeys keys;
     unsigned lastBlockCount;
     int updatesWithoutSound;
 
@@ -82,7 +83,7 @@ private:
     juce::Slider looperVolume;
 
     juce::Label startLabel;
-    juce::ComboBox start;
+    StartChoice start;
     juce::ToggleButton wholeBars;
     juce::Label status;
 
