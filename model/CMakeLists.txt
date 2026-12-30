@@ -8,6 +8,7 @@ valtor_add_library(valtor_model
     library/PresetLibrary.cpp
     library/TextFile.cpp
     rig/DefaultRig.cpp
+    rig/DelayTempo.cpp
     rig/RigController.cpp
     rig/RigState.cpp
     rig/SceneList.cpp

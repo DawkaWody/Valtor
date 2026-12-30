@@ -56,6 +56,7 @@ add_executable(valtor_unit_tests
     unit/model/AutomationTests.cpp
     unit/model/BrowserItemTests.cpp
     unit/model/DefaultRigTests.cpp
+    unit/model/DelayTempoTests.cpp
     unit/model/FavouritesTests.cpp
     unit/model/PresetLibraryTests.cpp
     unit/model/PresetLoudnessTests.cpp
