@@ -86,10 +86,12 @@ endif()
 # Tests of the plugin processor and interface, which need JUCE.
 juce_add_console_app(valtor_app_tests)
 valtor_add_strict_sources(valtor_app_tests
+    app/AudioToolChainTests.cpp
     app/AutomationTests.cpp
     app/BrowserViewTests.cpp
     app/ChainStripTests.cpp
     ../standalone/SettingsFile.cpp
+    ../standalone/audio/AudioToolChain.cpp
     ../standalone/audio/SafeDeviceManager.cpp
     ../standalone/audio/SafePlayback.cpp
     app/Main.cpp

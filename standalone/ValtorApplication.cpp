@@ -27,9 +27,10 @@ public:
 
         processor = std::make_unique<plugin::ValtorProcessor>();
         restoreSound();
-        session = std::make_unique<AudioSession>(*processor, *settings);
+        session = std::make_unique<AudioSession>(*processor, *settings, std::vector<AudioTool*>{});
         window = std::make_unique<MainWindow>(
-            getApplicationName(), std::make_unique<StandaloneView>(*processor, *session)
+            getApplicationName(),
+            std::make_unique<StandaloneView>(*processor, *session, std::vector<ToolPanel>{})
         );
     }
 

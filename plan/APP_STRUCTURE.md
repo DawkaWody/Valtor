@@ -107,6 +107,7 @@ Input > calibration > tuner tap > rig graph > master > output
               +-- dry recording                  +-- wet recording, live output
 ```
 
+- In the standalone app, recorder, metronome, looper and backing track are `AudioTool`s around the rig. `AudioToolChain` runs them in a fixed order.
 - The rig is one graph. The chain and cable views are two ways to show it.
 - For now the graph has a fixed shape: a series of units that can split into two paths and merge again, several times but not inside each other. `Routing` in `engine/core` describes it for playing, saving, undo and the interface alike.
 - Each path ends with its mix, a unit with level and pan that is never listed in the browser.
