@@ -3,6 +3,7 @@
 #include "standalone/SettingsFile.h"
 #include "standalone/StandaloneView.h"
 #include "standalone/audio/AudioSession.h"
+#include "standalone/recorder/RecordPanel.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -27,17 +28,31 @@ public:
 
         processor = std::make_unique<plugin::ValtorProcessor>();
         restoreSound();
-        session = std::make_unique<AudioSession>(*processor, *settings, std::vector<AudioTool*>{});
-        window = std::make_unique<MainWindow>(
-            getApplicationName(),
-            std::make_unique<StandaloneView>(*processor, *session, std::vector<ToolPanel>{})
+        sessions = std::make_unique<SessionShelf>(
+            *settings,
+            juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("Valtor")
         );
+        takes = std::make_unique<TakeDesk>(*processor, *sessions);
+        // The recorder comes first, so that it doesn't record what other tools add.
+        session = std::make_unique<AudioSession>(
+            *processor, *settings, std::vector<AudioTool*>{&takes->recorder(), &takes->player()}
+        );
+
+        std::vector<ToolPanel> panels;
+        panels.push_back({TRANS("Record"), std::make_unique<RecordPanel>(*takes)});
+        auto view = std::make_unique<StandaloneView>(*processor, *session, std::move(panels));
+        if (!sessions->unfinishedTakes().empty()) {
+            view->toggleTool(0); // The first panel asks what to do with them.
+        }
+        window = std::make_unique<MainWindow>(getApplicationName(), std::move(view));
     }
 
     void shutdown() override {
         // The window uses the session, and the session plays the processor.
         window.reset();
         session.reset();
+        takes.reset(); // Finishes a recording, which needs the processor and settings.
+        sessions.reset();
         saveSound();
         processor.reset();
         settings.reset();
@@ -57,6 +72,8 @@ private:
 
     std::unique_ptr<juce::PropertiesFile> settings;
     std::unique_ptr<plugin::ValtorProcessor> processor;
+    std::unique_ptr<SessionShelf> sessions;
+    std::unique_ptr<TakeDesk> takes;
     std::unique_ptr<AudioSession> session;
     std::unique_ptr<MainWindow> window;
 };

@@ -14,6 +14,11 @@ valtor_add_strict_sources(ValtorApp
     audio/SafeDeviceManager.cpp
     audio/SafePlayback.cpp
     recorder/AudioFifo.cpp
+    recorder/RecordPanel.cpp
+    recorder/SessionDetails.cpp
+    recorder/SessionShelf.cpp
+    recorder/TakeControls.cpp
+    recorder/TakeDesk.cpp
     recorder/TakeExporter.cpp
     recorder/TakePlayer.cpp
     recorder/TakeReader.cpp

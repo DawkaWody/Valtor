@@ -20,9 +20,13 @@ void LevelMeter::paint(juce::Graphics& graphics) {
     graphics.setColour(colours::outline);
     graphics.fillRoundedRectangle(bounds, cornerSize);
 
-    const float filled = juce::jmap(shownDb, lowestDb, highestDb, 0.0F, bounds.getHeight());
+    const bool isUpright = bounds.getHeight() >= bounds.getWidth();
+    const float length = isUpright ? bounds.getHeight() : bounds.getWidth();
+    const float filled = juce::jmap(shownDb, lowestDb, highestDb, 0.0F, length);
     graphics.setColour(shownDb >= 0.0F ? colours::meterClipping : colours::meterNormal);
-    graphics.fillRoundedRectangle(bounds.removeFromBottom(filled), cornerSize);
+    graphics.fillRoundedRectangle(
+        isUpright ? bounds.removeFromBottom(filled) : bounds.removeFromLeft(filled), cornerSize
+    );
 }
 
 } // namespace valtor::ui

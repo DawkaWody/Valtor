@@ -4,7 +4,8 @@
 
 namespace valtor::ui {
 
-/// A vertical level bar that jumps up at once and falls back slowly.
+/// A level bar that jumps up at once and falls back slowly. It rises, or grows to the
+/// right if it is wider than high.
 class LevelMeter : public juce::Component {
 public:
     /// Call at a steady rate with the highest gain since the last call.

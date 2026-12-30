@@ -98,12 +98,20 @@ valtor_add_strict_sources(valtor_app_tests
     ../standalone/audio/SafeDeviceManager.cpp
     ../standalone/audio/SafePlayback.cpp
     ../standalone/recorder/AudioFifo.cpp
+    ../standalone/recorder/RecordPanel.cpp
+    ../standalone/recorder/SessionDetails.cpp
+    ../standalone/recorder/SessionShelf.cpp
+    ../standalone/recorder/TakeControls.cpp
+    ../standalone/recorder/TakeDesk.cpp
     ../standalone/recorder/TakeExporter.cpp
     ../standalone/recorder/TakePlayer.cpp
     ../standalone/recorder/TakeReader.cpp
     ../standalone/recorder/TakeRecorder.cpp
     ../standalone/recorder/TakeWriter.cpp
     app/Main.cpp
+    app/RecordPanelTests.cpp
+    app/SessionShelfTests.cpp
+    app/TakeDeskTests.cpp
     app/TakeExporterTests.cpp
     app/TakePlayerTests.cpp
     app/TakeRecorderTests.cpp
