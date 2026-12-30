@@ -35,6 +35,7 @@ add_executable(valtor_unit_tests
     unit/engine/PeakMeterTests.cpp
     unit/engine/PedalCompressorUnitTests.cpp
     unit/engine/PitchDetectorTests.cpp
+    unit/engine/PitchTimeStretcherTests.cpp
     unit/engine/PowerAmpTests.cpp
     unit/engine/QualityTests.cpp
     unit/engine/RateConverterTests.cpp

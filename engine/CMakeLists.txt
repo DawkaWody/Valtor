@@ -29,6 +29,7 @@ valtor_add_library(valtor_engine
     dsp/FeedbackDiodeClipper.cpp
     dsp/OpAmpGainStage.cpp
     dsp/Oversampler.cpp
+    dsp/PitchTimeStretcher.cpp
     dsp/QualityFade.cpp
     dsp/RateConverter.cpp
     dsp/SmoothedValue.cpp
@@ -57,7 +58,7 @@ valtor_add_library(valtor_engine
     units/utility/LevelUnit.cpp
     units/utility/PathMixUnit.cpp)
 target_link_libraries(valtor_engine PRIVATE
-    neural_amp_modeler_core nlohmann_json::nlohmann_json)
+    neural_amp_modeler_core nlohmann_json::nlohmann_json valtor_signalsmith)
 
 # This one small loop dominates the load of a cabinet. Without optimisation it
 # takes half a processor core, so a debug build could not play in real time.
@@ -65,4 +66,15 @@ target_link_libraries(valtor_engine PRIVATE
 # builds.
 if(NOT MSVC)
     set_source_files_properties(dsp/DotProduct.cpp PROPERTIES COMPILE_OPTIONS "-O3")
+endif()
+
+# This file contains all code of Signalsmith Stretch, which is also far too slow
+# without optimisation. Visual Studio needs an option for that many templates, and
+# reports a few warnings only while it generates code, where it no longer knows that
+# they belong to a library.
+if(MSVC)
+    set_source_files_properties(dsp/PitchTimeStretcher.cpp PROPERTIES
+        COMPILE_OPTIONS "/bigobj;/wd4701;/wd4702;/wd4703;/wd4723;/wd4724")
+else()
+    set_source_files_properties(dsp/PitchTimeStretcher.cpp PROPERTIES COMPILE_OPTIONS "-O3")
 endif()

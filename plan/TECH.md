@@ -15,7 +15,7 @@ Related: [FEATURES.md](FEATURES.md), [DECISIONS.md](DECISIONS.md), [APP_STRUCTUR
 | Matrix calculations of NAM Core | Eigen (5.0.1 ✓) | MPL-2.0 ✓ |
 | Neural captures, training | neural-amp-modeler (0.13.0 ✓), Python and PyTorch, optional add-on | MIT ✓ |
 | Circuit simulation | chowdsp_wdf **(proposed)** | BSD-3-Clause ✓ |
-| Speed and pitch of backing tracks | Signalsmith Stretch **(proposed)** | MIT ✓ |
+| Speed and pitch of backing tracks | Signalsmith Stretch (1.4.0 ✓) with Signalsmith Linear (0.6.4 ✓) | MIT ✓ |
 | Rig and preset files | nlohmann/json (3.12.0 ✓) | MIT ✓ |
 | Tests | Catch2 (3.16.1 ✓) | BSL-1.0 ✓ |
 | Plugin checks | pluginval (1.0.4 ✓) | GPLv3 ✓ |
