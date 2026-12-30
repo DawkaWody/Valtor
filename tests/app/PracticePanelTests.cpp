@@ -47,7 +47,9 @@ struct PanelFixture {
 
 juce::KeyPress letter(char character) {
     return {
-        juce::CharacterFunctions::toUpperCase(character),
+        static_cast<int>(
+            juce::CharacterFunctions::toUpperCase(static_cast<juce::juce_wchar>(character))
+        ),
         0,
         static_cast<juce::juce_wchar>(character)
     };

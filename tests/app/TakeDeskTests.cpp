@@ -6,6 +6,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <algorithm>
+#include <cmath>
 using Catch::Matchers::WithinAbs;
 using valtor::standalone::TakeDesk;
 using valtor::standalone::TakePlayer;
@@ -114,16 +116,24 @@ TEST_CASE("TakeDesk exports a take again without disturbing the live rig", "[app
     RecordingStudio studio;
     studio.recordTake(0.3);
     studio.processor.rigController().restore(levelRig(6.0F));
+    constexpr double liveLevel = 0.25 * 1.9953;
+    const auto liveError = [&] { return std::abs(studio.left.back() - liveLevel); };
+    // The new rig fades in first.
+    studio.playUntil([&] { return liveError() < 1e-3; });
     const auto destination = studio.sessionsFolder().getChildFile("new sound.wav");
 
     studio.desk->exportTake(firstTake(studio), destination, true);
-    studio.playUntil([&] { return !studio.desk->exportProgress(); });
+    double largestError = 0.0;
+    studio.playUntil([&] {
+        largestError = std::max(largestError, liveError());
+        return !studio.desk->exportProgress();
+    });
     studio.desk->update();
 
     const auto sound = readSound(destination);
     REQUIRE((sound.size() == 2 && sound[0].size() > 9600));
-    CHECK_THAT(sound[0][9000], WithinAbs(0.25 * 1.9953, 1e-3));
-    CHECK_THAT(studio.left.back(), WithinAbs(0.25 * 1.9953, 1e-3));
+    CHECK_THAT(sound[0][9000], WithinAbs(liveLevel, 1e-3));
+    CHECK(largestError < 1e-3);
     CHECK_FALSE(studio.desk->notice().isWarning);
 }
 
