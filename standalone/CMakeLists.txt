@@ -22,7 +22,18 @@ valtor_add_strict_sources(ValtorApp
     practice/RecentAudio.cpp
     practice/StartCue.cpp
     practice/TapTempo.cpp
-    practice/TempoGrid.cpp)
+    practice/TempoGrid.cpp
+    recorder/AudioFifo.cpp
+    recorder/RecordPanel.cpp
+    recorder/SessionDetails.cpp
+    recorder/SessionShelf.cpp
+    recorder/TakeControls.cpp
+    recorder/TakeDesk.cpp
+    recorder/TakeExporter.cpp
+    recorder/TakePlayer.cpp
+    recorder/TakeReader.cpp
+    recorder/TakeRecorder.cpp
+    recorder/TakeWriter.cpp)
 target_compile_definitions(ValtorApp PRIVATE VALTOR_VERSION="${PROJECT_VERSION}")
 target_link_libraries(ValtorApp PRIVATE
     valtor_plugin_core

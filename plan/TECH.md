@@ -107,7 +107,7 @@ Target: under 10 ms from note to sound in normal mode. Estimate at 48 kHz:
 | Presets and rigs | JSON with a version number |
 | Preset with IRs and captures | Zip bundle, `.valtor` |
 | Session | Folder with JSON and audio files |
-| Recorded takes | WAV 24-bit or 32-bit float; FLAC for export |
+| Recorded takes | WAV with 32-bit float. Export as the same or as FLAC with 24 bits, which clips above 0 dB |
 | Captures | `.nam` |
 | Impulse responses | WAV |
 

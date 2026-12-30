@@ -4,6 +4,7 @@
 #include "standalone/StandaloneView.h"
 #include "standalone/audio/AudioSession.h"
 #include "standalone/practice/PracticePanel.h"
+#include "standalone/recorder/RecordPanel.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -28,21 +29,34 @@ public:
 
         processor = std::make_unique<plugin::ValtorProcessor>();
         restoreSound();
-        // The metronome stays last, so that no other tool records its clicks.
-        const std::vector<AudioTool*> audioTools{&looper, &metronome};
-        session = std::make_unique<AudioSession>(*processor, *settings, audioTools);
-        std::vector<ToolPanel> toolPanels;
-        toolPanels.push_back({.title = TRANS("Practise"), .content = makePracticePanel()});
-        window = std::make_unique<MainWindow>(
-            getApplicationName(),
-            std::make_unique<StandaloneView>(*processor, *session, std::move(toolPanels))
+        sessions = std::make_unique<SessionShelf>(
+            *settings,
+            juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("Valtor")
         );
+        takes = std::make_unique<TakeDesk>(*processor, *sessions);
+        // The recorder comes first, so that it doesn't record what other tools add. The
+        // metronome stays last, so that no loop contains its clicks.
+        const std::vector<AudioTool*> audioTools{
+            &takes->recorder(), &takes->player(), &looper, &metronome
+        };
+        session = std::make_unique<AudioSession>(*processor, *settings, audioTools);
+
+        std::vector<ToolPanel> panels;
+        panels.push_back({TRANS("Record"), std::make_unique<RecordPanel>(*takes)});
+        panels.push_back({TRANS("Practise"), makePracticePanel()});
+        auto view = std::make_unique<StandaloneView>(*processor, *session, std::move(panels));
+        if (!sessions->unfinishedTakes().empty()) {
+            view->toggleTool(0); // The first panel asks what to do with them.
+        }
+        window = std::make_unique<MainWindow>(getApplicationName(), std::move(view));
     }
 
     void shutdown() override {
         // The window uses the session, and the session plays the processor.
         window.reset();
         session.reset();
+        takes.reset(); // Finishes a recording, which needs the processor and settings.
+        sessions.reset();
         saveSound();
         processor.reset();
         settings.reset();
@@ -72,6 +86,8 @@ private:
 
     std::unique_ptr<juce::PropertiesFile> settings;
     std::unique_ptr<plugin::ValtorProcessor> processor;
+    std::unique_ptr<SessionShelf> sessions;
+    std::unique_ptr<TakeDesk> takes;
     Metronome metronome;
     Looper looper{metronome};
     std::unique_ptr<AudioSession> session;

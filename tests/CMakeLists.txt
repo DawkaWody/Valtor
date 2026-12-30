@@ -67,6 +67,8 @@ add_executable(valtor_unit_tests
     unit/model/RigHistoryTests.cpp
     unit/model/RigStateTests.cpp
     unit/model/SceneTests.cpp
+    unit/model/SessionFolderTests.cpp
+    unit/model/SessionTests.cpp
     unit/model/SplitTests.cpp
     unit/practice/LooperTests.cpp
     unit/practice/MetronomeTests.cpp
@@ -109,7 +111,24 @@ valtor_add_strict_sources(valtor_app_tests
     ../standalone/audio/AudioToolChain.cpp
     ../standalone/audio/SafeDeviceManager.cpp
     ../standalone/audio/SafePlayback.cpp
+    ../standalone/recorder/AudioFifo.cpp
+    ../standalone/recorder/RecordPanel.cpp
+    ../standalone/recorder/SessionDetails.cpp
+    ../standalone/recorder/SessionShelf.cpp
+    ../standalone/recorder/TakeControls.cpp
+    ../standalone/recorder/TakeDesk.cpp
+    ../standalone/recorder/TakeExporter.cpp
+    ../standalone/recorder/TakePlayer.cpp
+    ../standalone/recorder/TakeReader.cpp
+    ../standalone/recorder/TakeRecorder.cpp
+    ../standalone/recorder/TakeWriter.cpp
     app/Main.cpp
+    app/RecordPanelTests.cpp
+    app/SessionShelfTests.cpp
+    app/TakeDeskTests.cpp
+    app/TakeExporterTests.cpp
+    app/TakePlayerTests.cpp
+    app/TakeRecorderTests.cpp
     app/MicrophonePanelTests.cpp
     app/PracticePanelTests.cpp
     ../standalone/practice/BeatLights.cpp
