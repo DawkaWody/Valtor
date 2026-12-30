@@ -13,6 +13,8 @@ valtor_add_library(valtor_model
     rig/SceneList.cpp
     rig/SlotSettings.cpp
     rig/UnitStateJson.cpp
+    session/Session.cpp
+    session/SessionFolder.cpp
     settings/QualitySetting.cpp)
 target_link_libraries(valtor_model
     PUBLIC valtor_engine
