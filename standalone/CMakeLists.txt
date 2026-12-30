@@ -12,7 +12,13 @@ valtor_add_strict_sources(ValtorApp
     audio/AudioSession.cpp
     audio/AudioToolChain.cpp
     audio/SafeDeviceManager.cpp
-    audio/SafePlayback.cpp)
+    audio/SafePlayback.cpp
+    recorder/AudioFifo.cpp
+    recorder/TakeExporter.cpp
+    recorder/TakePlayer.cpp
+    recorder/TakeReader.cpp
+    recorder/TakeRecorder.cpp
+    recorder/TakeWriter.cpp)
 target_compile_definitions(ValtorApp PRIVATE VALTOR_VERSION="${PROJECT_VERSION}")
 target_link_libraries(ValtorApp PRIVATE
     valtor_plugin_core

@@ -88,6 +88,7 @@ endif()
 # Tests of the plugin processor and interface, which need JUCE.
 juce_add_console_app(valtor_app_tests)
 valtor_add_strict_sources(valtor_app_tests
+    support/AllocationGuard.cpp
     app/AudioToolChainTests.cpp
     app/AutomationTests.cpp
     app/BrowserViewTests.cpp
@@ -96,7 +97,16 @@ valtor_add_strict_sources(valtor_app_tests
     ../standalone/audio/AudioToolChain.cpp
     ../standalone/audio/SafeDeviceManager.cpp
     ../standalone/audio/SafePlayback.cpp
+    ../standalone/recorder/AudioFifo.cpp
+    ../standalone/recorder/TakeExporter.cpp
+    ../standalone/recorder/TakePlayer.cpp
+    ../standalone/recorder/TakeReader.cpp
+    ../standalone/recorder/TakeRecorder.cpp
+    ../standalone/recorder/TakeWriter.cpp
     app/Main.cpp
+    app/TakeExporterTests.cpp
+    app/TakePlayerTests.cpp
+    app/TakeRecorderTests.cpp
     app/MicrophonePanelTests.cpp
     app/SafeDeviceManagerTests.cpp
     app/SceneTests.cpp
