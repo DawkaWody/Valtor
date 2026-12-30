@@ -18,15 +18,17 @@ namespace valtor::standalone {
 
 /// What a session has to remember about the backing track.
 struct BackingTrackState {
-    static constexpr float defaultVolumeDb = -6.0F;
+    static constexpr auto defaultVolumeDb =
+        static_cast<float>(model::BackingTrack::defaultVolumeDb);
 
     /// Empty without a track.
-    juce::File file;
+    juce::File file{};
     double positionSeconds = 0.0;
     double loopStartSeconds = 0.0;
     /// Nothing means the end of the track.
     std::optional<double> loopEndSeconds{};
     bool isLooping = false;
+    TrackTuning tuning{};
     float volumeDb = defaultVolumeDb;
 };
 
@@ -37,8 +39,9 @@ struct BackingTrackState {
 /// ones of AudioTool.
 class BackingTrackPlayer final : public AudioTool {
 public:
-    static constexpr float lowestVolumeDb = -40.0F;
-    static constexpr float highestVolumeDb = 6.0F;
+    static constexpr auto lowestVolumeDb = static_cast<float>(model::BackingTrack::lowestVolumeDb);
+    static constexpr auto highestVolumeDb =
+        static_cast<float>(model::BackingTrack::highestVolumeDb);
 
     struct Status {
         /// The track that can be played, if any.
@@ -78,6 +81,10 @@ public:
     void setLoopEnd(double seconds);
     void setLooping(bool shouldLoop);
     void setVolume(float volumeDb);
+
+    /// Changes the speed without the pitch and the pitch without the speed. A new track
+    /// starts with both as they were recorded.
+    void setTuning(TrackTuning tuning);
 
     /// Of the current track, or of the one that restore() is still opening.
     [[nodiscard]] BackingTrackState state() const;

@@ -108,6 +108,7 @@ valtor_add_strict_sources(valtor_app_tests
     app/AutomationTests.cpp
     app/BackingTrackPanelTests.cpp
     app/BackingTrackPlayerTests.cpp
+    app/BackingTrackTuningTests.cpp
     app/BrowserViewTests.cpp
     app/ChainStripTests.cpp
     ../standalone/LiveOutputHelp.cpp
@@ -129,6 +130,7 @@ valtor_add_strict_sources(valtor_app_tests
     ../standalone/practice/BackingTrack.cpp
     ../standalone/practice/BackingTrackPanel.cpp
     ../standalone/practice/BackingTrackPlayer.cpp
+    ../standalone/practice/StretchedReader.cpp
     ../standalone/practice/TrackDecoder.cpp
     ../standalone/practice/TrackPlayback.cpp
     ../standalone/practice/TrackPositionBar.cpp

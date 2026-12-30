@@ -26,6 +26,9 @@ private:
     void chooseFile();
     void setUpButtons();
     void setUpSliders();
+    void setUpTuning();
+    void applyTuning();
+    void updateTuning(TrackTuning tuning);
     void updateLoop(const BackingTrackState& state, double lengthSeconds);
     [[nodiscard]] juce::String messageFor(const BackingTrackPlayer::Status& status);
 
@@ -42,6 +45,11 @@ private:
     juce::Slider loopStart;
     juce::TextButton endButton;
     juce::Slider loopEnd;
+    juce::Label speedLabel;
+    juce::Slider speed;
+    juce::Label pitchLabel;
+    juce::Slider pitch;
+    juce::TextButton normalButton;
     std::unique_ptr<juce::FileChooser> fileChooser;
 
     /// Tells whether the audio device is asking for sound.

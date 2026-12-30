@@ -1,23 +1,19 @@
 #pragma once
 
 #include "tests/support/Mp3Tone.h"
+#include "tests/support/SoundFiles.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <array>
 #include <cmath>
-#include <filesystem>
 #include <memory>
 #include <numbers>
 #include <string>
 #include <vector>
 
 namespace valtor::tests {
-
-inline juce::File toFile(const std::filesystem::path& path) {
-    return juce::File{juce::String::fromUTF8(path.string().c_str())};
-}
 
 /// A sine that starts at zero.
 inline std::vector<float> trackTone(double frequency, double sampleRate, double seconds) {
