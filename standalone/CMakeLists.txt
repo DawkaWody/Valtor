@@ -5,6 +5,8 @@ juce_add_gui_app(ValtorApp
     MICROPHONE_PERMISSION_ENABLED TRUE)
 
 valtor_add_strict_sources(ValtorApp
+    AudioSettingsView.cpp
+    LiveOutputHelp.cpp
     MainWindow.cpp
     SettingsFile.cpp
     StandaloneView.cpp
@@ -20,7 +22,11 @@ valtor_add_strict_sources(ValtorApp
     practice/TrackPlayback.cpp
     practice/TrackPositionBar.cpp
     practice/TrackReader.cpp)
-target_compile_definitions(ValtorApp PRIVATE VALTOR_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(ValtorApp PRIVATE
+    VALTOR_VERSION="${PROJECT_VERSION}"
+    # The name of Valtor's ports in JACK and PipeWire. The help for live output
+    # mentions it.
+    JUCE_JACK_CLIENT_NAME="Valtor")
 target_link_libraries(ValtorApp PRIVATE
     valtor_plugin_core
     juce::juce_audio_utils

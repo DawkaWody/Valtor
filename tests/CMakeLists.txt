@@ -92,6 +92,7 @@ valtor_add_strict_sources(valtor_app_tests
     app/BackingTrackPlayerTests.cpp
     app/BrowserViewTests.cpp
     app/ChainStripTests.cpp
+    ../standalone/LiveOutputHelp.cpp
     ../standalone/SettingsFile.cpp
     ../standalone/audio/AudioToolChain.cpp
     ../standalone/audio/SafeDeviceManager.cpp
@@ -104,6 +105,7 @@ valtor_add_strict_sources(valtor_app_tests
     ../standalone/practice/TrackPositionBar.cpp
     ../standalone/practice/TrackReader.cpp
     support/AllocationGuard.cpp
+    app/LiveOutputHelpTests.cpp
     app/Main.cpp
     app/MicrophonePanelTests.cpp
     app/SafeDeviceManagerTests.cpp
