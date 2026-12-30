@@ -8,6 +8,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace valtor::standalone {
@@ -44,6 +45,17 @@ public:
 
     ~SessionShelf() { saveTempo(); }
 
+    /// For something else that belongs to the open session.
+    struct Companion {
+        /// The session is about to be left, and can still be changed.
+        std::function<void()> beforeLeaving;
+        /// Another session is open now, perhaps a new one.
+        std::function<void()> afterOpening;
+    };
+
+    /// An empty one ends the connection.
+    void setCompanion(Companion newCompanion) { companion = std::move(newCompanion); }
+
     SessionShelf(const SessionShelf&) = delete;
     SessionShelf& operator=(const SessionShelf&) = delete;
     SessionShelf(SessionShelf&&) = delete;
@@ -66,6 +78,9 @@ public:
     /// Returns false and keeps the open one if the session can't be read any more.
     bool open(int index);
     void startNew();
+
+    /// The folder of the open session, or none if it isn't saved yet.
+    [[nodiscard]] juce::File openFolder() const;
 
     /// Its tempo may be older than that of the metronome.
     [[nodiscard]] const model::Session& session() const { return current; }
@@ -98,6 +113,8 @@ private:
 
     void scan();
     void saveTempo();
+    /// Saves what belongs to the open session but isn't saved at once.
+    void prepareToLeave();
     void show(const model::SessionFolder& folder, model::Session session);
     /// The folder of the open session, made if necessary. Nothing if that fails.
     [[nodiscard]] const model::SessionFolder* savedFolder();
@@ -107,6 +124,7 @@ private:
     juce::File defaultRoot;
     Metronome& metronome;
     MoveToTrash moveToTrash;
+    Companion companion;
     std::vector<Entry> entries;
     std::vector<UnfinishedTake> unfinished;
     int unreadable = 0;

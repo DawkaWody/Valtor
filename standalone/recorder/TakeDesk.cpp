@@ -348,8 +348,11 @@ void TakeDesk::finishRemoval(SessionShelf::Removal removal, Question ifTrashFail
 }
 
 void TakeDesk::edit(const std::function<void(model::Session&)>& change) {
+    const bool wasInList = shelf.openIndex() >= 0;
     if (!shelf.edit(change)) {
         tell(notSaved(), true);
+    } else if (!wasInList) {
+        hasNews = true; // The first change puts a new session in the list.
     }
 }
 

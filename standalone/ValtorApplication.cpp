@@ -7,6 +7,7 @@
 #include "standalone/practice/BackingTrackPlayer.h"
 #include "standalone/practice/PracticePanel.h"
 #include "standalone/recorder/RecordPanel.h"
+#include "standalone/recorder/SessionTrack.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -40,6 +41,7 @@ public:
         );
         takes = std::make_unique<TakeDesk>(*processor, *sessions, metronome);
         backingTrack = std::make_unique<BackingTrackPlayer>();
+        sessionTrack = std::make_unique<SessionTrack>(*takes, *backingTrack);
         // The recorder comes first, so that it doesn't record what other tools add. The
         // backing track and metronome come last, so that no loop contains them.
         const std::vector<AudioTool*> audioTools{
@@ -64,7 +66,8 @@ public:
         // The window uses the session, and the session plays the processor and the tools.
         window.reset();
         session.reset();
-        takes.reset(); // Finishes a recording, which needs the processor and settings.
+        sessionTrack.reset(); // Saves the last changes to the open session.
+        takes.reset();        // Finishes a recording, which needs the processor and settings.
         sessions.reset();
         backingTrack.reset();
         saveSound();
@@ -101,6 +104,7 @@ private:
     std::unique_ptr<SessionShelf> sessions;
     std::unique_ptr<TakeDesk> takes;
     std::unique_ptr<BackingTrackPlayer> backingTrack;
+    std::unique_ptr<SessionTrack> sessionTrack;
     std::unique_ptr<AudioSession> session;
     std::unique_ptr<MainWindow> window;
 };

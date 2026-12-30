@@ -13,6 +13,15 @@ namespace {
 /// Shorter sections would sound like a buzz.
 constexpr double minimumLoopSeconds = 0.1;
 
+TrackTuning clamped(TrackTuning tuning) {
+    return {
+        .speedPercent =
+            std::clamp(tuning.speedPercent, TrackTuning::lowestSpeed, TrackTuning::highestSpeed),
+        .semitones =
+            std::clamp(tuning.semitones, -TrackTuning::largestShift, TrackTuning::largestShift),
+    };
+}
+
 double secondsIn(std::int64_t frames, int sampleRate) {
     return static_cast<double>(frames) / sampleRate;
 }
@@ -52,15 +61,18 @@ void BackingTrackPlayer::open(const juce::File& file) {
 
 void BackingTrackPlayer::restore(const BackingTrackState& newState) {
     setVolume(newState.volumeDb);
+    BackingTrackState wanted;
     {
         const std::scoped_lock lock{mutex};
         const float volumeDb = current.volumeDb;
         current = newState;
         current.volumeDb = volumeDb;
+        current.tuning = clamped(newState.tuning);
+        wanted = current;
         latest = nullptr;
         delete pending.exchange(nullptr);
     }
-    requestFile(newState);
+    requestFile(wanted);
 }
 
 void BackingTrackPlayer::requestFile(const BackingTrackState& wanted) {
@@ -154,6 +166,7 @@ bool BackingTrackPlayer::install(const Reading& reading, const BackingTrackState
     current.volumeDb = volumeDb;
     openingFile = juce::File{};
     applyLoop();
+    latest->setTuning(current.tuning);
     latest->seek(toFrames(wanted.positionSeconds));
     playing = false;
     delete pending.exchange(playback.release());
@@ -225,6 +238,14 @@ void BackingTrackPlayer::setVolume(float volumeDb) {
     volume = engine::decibelsToGain(current.volumeDb);
 }
 
+void BackingTrackPlayer::setTuning(TrackTuning tuning) {
+    const std::scoped_lock lock{mutex};
+    current.tuning = clamped(tuning);
+    if (latest != nullptr) {
+        latest->setTuning(current.tuning);
+    }
+}
+
 BackingTrackState BackingTrackPlayer::state() const {
     const std::scoped_lock lock{mutex};
     auto result = current;
@@ -294,7 +315,7 @@ void BackingTrackPlayer::afterRig(engine::AudioBlock output) noexcept {
         return;
     }
 
-    active->update(isOpen());
+    active->update(isOpen(), output.numSamples());
     const bool shouldSound = playing && pending.load(std::memory_order_relaxed) == nullptr &&
                              active->canPlay(output.numSamples());
     gate.setTarget(shouldSound ? 1.0F : 0.0F);

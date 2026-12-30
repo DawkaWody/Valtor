@@ -13,8 +13,9 @@ FetchContent_Declare(nlohmann_json
     URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa
     SYSTEM)
 
-# These two are only downloaded, because their own build files would also build
-# tools and tests. The folder named by SOURCE_SUBDIR doesn't exist, which tells
+# These are only downloaded. The own build files of the first two would also build
+# tools and tests, and that of Signalsmith Stretch would download the other library
+# without a checksum. The folder named by SOURCE_SUBDIR doesn't exist, which tells
 # CMake not to use those files.
 FetchContent_Declare(eigen
     URL https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz
@@ -26,8 +27,26 @@ FetchContent_Declare(neural_amp_modeler_core
     URL_HASH SHA256=c5431689c06970f4314d7457558b0de6a399a7a2ec373cd9c41a3a28517ed4af
     SOURCE_SUBDIR not-used)
 
-FetchContent_MakeAvailable(nlohmann_json eigen neural_amp_modeler_core)
+FetchContent_Declare(signalsmith_stretch
+    URL https://github.com/Signalsmith-Audio/signalsmith-stretch/archive/refs/tags/1.4.0.tar.gz
+    URL_HASH SHA256=077235709ecf2a358545e3ca7bdf32859f70f5c9afb4493e078bd753c9aff284
+    SOURCE_SUBDIR not-used)
+
+FetchContent_Declare(signalsmith_linear
+    URL https://github.com/Signalsmith-Audio/linear/archive/refs/tags/0.6.4.tar.gz
+    URL_HASH SHA256=2cb10d84b96c626255ab46c4aa4c80f64ae532be487063cff6a08903c1445a56
+    SOURCE_SUBDIR not-used)
+
+FetchContent_MakeAvailable(
+    nlohmann_json eigen neural_amp_modeler_core signalsmith_stretch signalsmith_linear)
 include(NeuralAmpModelerCore.cmake)
+
+# Both consist of headers only. Their warnings are not ours to fix.
+add_library(valtor_signalsmith INTERFACE)
+target_include_directories(valtor_signalsmith SYSTEM INTERFACE
+    "${signalsmith_stretch_SOURCE_DIR}/include"
+    "${signalsmith_linear_SOURCE_DIR}/include")
+
 if(VALTOR_BUILD_APP)
     FetchContent_MakeAvailable(juce)
 endif()

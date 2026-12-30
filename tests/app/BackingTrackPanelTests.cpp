@@ -124,6 +124,28 @@ TEST_CASE("The backing track panel sets a loop while listening", "[app][backing]
     CHECK_FALSE(fixture.player.state().isLooping);
 }
 
+TEST_CASE(
+    "The backing track panel changes speed and pitch and brings both back", "[app][backing]"
+) {
+    Fixture fixture;
+    fixture.openTone("a.wav");
+    auto& speed = childNamed(fixture.panel, "Speed");
+    auto& pitch = childNamed(fixture.panel, "Pitch");
+    CHECK_FALSE(childNamed(fixture.panel, "Normal").isEnabled());
+
+    for (int i = 0; i < 25; ++i) {
+        speed.keyPressed(juce::KeyPress{juce::KeyPress::leftKey});
+    }
+    pitch.keyPressed(juce::KeyPress{juce::KeyPress::rightKey});
+    pitch.keyPressed(juce::KeyPress{juce::KeyPress::rightKey});
+
+    CHECK(fixture.player.state().tuning == TrackTuning{.speedPercent = 75, .semitones = 2});
+    saveForReview(fixture.panel, "backing-track-slower");
+    click(fixture.panel, "Normal");
+    CHECK(fixture.player.state().tuning.isNormal());
+    CHECK_FALSE(childNamed(fixture.panel, "Normal").isEnabled());
+}
+
 TEST_CASE("The arrow keys move through the backing track", "[app][backing]") {
     Fixture fixture;
     fixture.openTone("a.wav");

@@ -2,6 +2,7 @@
 #include "tests/support/AllocationGuard.h"
 #include "tests/support/TemporaryFolder.h"
 #include "tests/support/TrackFiles.h"
+#include "tests/support/TrackListening.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -12,7 +13,6 @@
 #include <atomic>
 #include <cmath>
 #include <limits>
-#include <stdexcept>
 #include <thread>
 #include <vector>
 
@@ -25,56 +25,9 @@ using valtor::standalone::TrackProblem;
 
 namespace {
 
-constexpr double deviceRate = 48000.0;
-constexpr int blockSize = 128;
 constexpr double toneFrequency = 443.0;
 /// Fades are over after this many samples.
 constexpr std::size_t settled = 1000;
-
-/// Waits until files are read. Fails instead of waiting forever.
-BackingTrackPlayer::Status waitForFile(BackingTrackPlayer& player) {
-    auto status = player.status();
-    for (int i = 0; i < 10000; ++i) {
-        if (status.opening == juce::File{} && status.loadedShare >= 1.0) {
-            return status;
-        }
-        juce::Thread::sleep(1);
-        status = player.status();
-    }
-    throw std::runtime_error{"The file was never read"};
-}
-
-/// What the player adds to a silent rig, on the left side.
-std::vector<float> listen(BackingTrackPlayer& player, double seconds) {
-    const int numBlocks = static_cast<int>(seconds * deviceRate / blockSize);
-    std::vector<float> heard;
-    std::array<float, blockSize> left{};
-    std::array<float, blockSize> right{};
-    const std::array<float*, 2> channels{left.data(), right.data()};
-    for (int i = 0; i < numBlocks; ++i) {
-        left.fill(0.0F);
-        right.fill(0.0F);
-        player.afterRig(AudioBlock{channels.data(), 2, blockSize});
-        heard.insert(heard.end(), left.begin(), left.end());
-    }
-    return heard;
-}
-
-float steepestStep(const std::vector<float>& samples) {
-    float result = 0.0F;
-    for (std::size_t i = 1; i < samples.size(); ++i) {
-        result = std::max(result, std::abs(samples[i] - samples[i - 1]));
-    }
-    return result;
-}
-
-float loudest(const std::vector<float>& samples) {
-    float result = 0.0F;
-    for (const float sample : samples) {
-        result = std::max(result, std::abs(sample));
-    }
-    return result;
-}
 
 /// Half as steep as the steepest step a click would make, and more than a fade makes.
 constexpr float largestStep = 0.029F + 0.006F;
@@ -234,6 +187,7 @@ TEST_CASE("A new backing track starts at its beginning without a loop", "[app][b
     fixture.player.setLoopStart(0.5);
     fixture.player.setLoopEnd(1.0);
     fixture.player.setLooping(true);
+    fixture.player.setTuning({.speedPercent = 70, .semitones = 3});
     fixture.player.setPlaying(true);
     listen(fixture.player, 0.2);
     const auto other = fixture.file.getSiblingFile("other.wav");
@@ -248,6 +202,7 @@ TEST_CASE("A new backing track starts at its beginning without a loop", "[app][b
     CHECK(state.file == other);
     CHECK(state.positionSeconds == 0.0);
     CHECK_FALSE(state.isLooping);
+    CHECK(state.tuning.isNormal());
     CHECK(state.volumeDb == 0.0F);
 }
 
@@ -274,6 +229,7 @@ TEST_CASE("A session brings its backing track back", "[app][backing]") {
         .loopStartSeconds = 0.5,
         .loopEndSeconds = 1.0,
         .isLooping = true,
+        .tuning = {.speedPercent = 80, .semitones = -2},
         .volumeDb = -12.0F,
     };
     BackingTrackPlayer player;
@@ -290,6 +246,7 @@ TEST_CASE("A session brings its backing track back", "[app][backing]") {
     CHECK(state.loopStartSeconds == 0.5);
     CHECK(state.loopEndSeconds == 1.0);
     CHECK(state.isLooping);
+    CHECK(state.tuning == saved.tuning);
     CHECK(state.volumeDb == -12.0F);
     player.setPlaying(true);
     CHECK(loudest(listen(player, 0.1)) > 0.1F);
@@ -348,7 +305,8 @@ TEST_CASE("Backing tracks can be used while the audio thread runs", "[app][backi
     std::atomic<bool> isTooLoud{false};
     std::thread audio{[&] {
         while (!isDone) {
-            isTooLoud = isTooLoud || loudest(listen(player, 0.01)) > 0.51F;
+            // A changed track can be a little louder in places.
+            isTooLoud = isTooLoud || loudest(listen(player, 0.01)) > 0.8F;
         }
     }};
 
@@ -361,6 +319,7 @@ TEST_CASE("Backing tracks can be used while the audio thread runs", "[app][backi
         player.setLoopStart(0.001 * i);
         player.setLoopEnd(0.2 + 0.001 * i);
         player.setLooping(i % 2 == 0);
+        player.setTuning({.speedPercent = 50 + i % 101, .semitones = i % 7 - 3});
         static_cast<void>(player.status());
         juce::Thread::sleep(1);
     }

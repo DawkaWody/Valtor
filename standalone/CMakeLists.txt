@@ -30,6 +30,7 @@ valtor_add_strict_sources(ValtorApp
     practice/StartCue.cpp
     practice/TapTempo.cpp
     practice/TempoGrid.cpp
+    practice/StretchedReader.cpp
     practice/TrackDecoder.cpp
     practice/TrackPlayback.cpp
     practice/TrackPositionBar.cpp
@@ -38,6 +39,7 @@ valtor_add_strict_sources(ValtorApp
     recorder/RecordPanel.cpp
     recorder/SessionDetails.cpp
     recorder/SessionShelf.cpp
+    recorder/SessionTrack.cpp
     recorder/TakeControls.cpp
     recorder/TakeDesk.cpp
     recorder/TakeExporter.cpp

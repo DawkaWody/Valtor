@@ -41,7 +41,7 @@ std::int64_t TrackReader::minimumLoop() const noexcept {
 
 void TrackReader::repeatLoop() noexcept {
     const std::int64_t length = loop.end - loop.start;
-    if (length < minimumLoop() || !canJump()) {
+    if (!canRepeat(loop) || !canJump()) {
         return;
     }
     const std::int64_t fadeStart = loop.end - fadeLength;

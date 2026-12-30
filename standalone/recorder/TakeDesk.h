@@ -53,7 +53,7 @@ public:
     [[nodiscard]] TakePlayer& player() { return takePlayer; }
 
     /// Call this regularly. It finishes recordings and exports that have ended. Returns
-    /// true if the takes or the notice have changed.
+    /// true if the sessions, the takes or the notice have changed.
     bool update();
 
     [[nodiscard]] Notice notice() const;

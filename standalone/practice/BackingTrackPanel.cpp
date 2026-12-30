@@ -13,7 +13,7 @@ constexpr int updatesUntilWarning = updatesPerSecond / 2;
 
 constexpr int padding = 6;
 constexpr int rowHeight = 30;
-constexpr int rowGap = 10;
+constexpr int rowGap = 6;
 constexpr int buttonWidth = 90;
 constexpr int timeWidth = 100;
 constexpr int volumeWidth = 190;
@@ -21,6 +21,11 @@ constexpr int volumeLabelWidth = 60;
 constexpr int volumeTextWidth = 60;
 constexpr int loopTimeWidth = 130;
 constexpr int loopTextWidth = 70;
+constexpr int tuningLabelWidth = 50;
+constexpr int speedWidth = 185;
+constexpr int speedTextWidth = 60;
+constexpr int pitchWidth = 225;
+constexpr int pitchTextWidth = 100;
 
 constexpr double loopStepSeconds = 0.05;
 
@@ -51,12 +56,13 @@ BackingTrackPanel::BackingTrackPanel(BackingTrackPlayer& backingTrackPlayer)
     setTitle(TRANS("Backing track"));
     setUpButtons();
     setUpSliders();
+    setUpTuning();
     volumeLabel.setText(TRANS("Volume"), juce::dontSendNotification);
     message.setMinimumHorizontalScale(0.7F);
     time.setJustificationType(juce::Justification::centred);
 
     // The order is also that of the Tab key.
-    const std::array<juce::Component*, 12> children{
+    const std::array<juce::Component*, 17> children{
         &openButton,
         &message,
         &volumeLabel,
@@ -69,6 +75,11 @@ BackingTrackPanel::BackingTrackPanel(BackingTrackPlayer& backingTrackPlayer)
         &endButton,
         &loopEnd,
         &loopButton,
+        &speedLabel,
+        &speed,
+        &pitchLabel,
+        &pitch,
+        &normalButton,
     };
     for (auto* child : children) {
         addAndMakeVisible(child);
@@ -135,6 +146,54 @@ void BackingTrackPanel::setUpSliders() {
     };
 }
 
+void BackingTrackPanel::setUpTuning() {
+    speedLabel.setText(TRANS("Speed"), juce::dontSendNotification);
+    speed.setTitle(TRANS("Speed"));
+    speed.setTooltip(TRANS("Changes the speed, but not the pitch"));
+    speed.setTextBoxStyle(juce::Slider::TextBoxRight, false, speedTextWidth, rowHeight);
+    speed.setRange(TrackTuning::lowestSpeed, TrackTuning::highestSpeed, 1.0);
+    speed.setDoubleClickReturnValue(true, TrackTuning::normalSpeed);
+    speed.setTextValueSuffix(" %");
+
+    pitchLabel.setText(TRANS("Pitch"), juce::dontSendNotification);
+    pitch.setTitle(TRANS("Pitch"));
+    pitch.setTooltip(TRANS("Changes the pitch, but not the speed"));
+    pitch.setTextBoxStyle(juce::Slider::TextBoxRight, false, pitchTextWidth, rowHeight);
+    pitch.setRange(-TrackTuning::largestShift, TrackTuning::largestShift, 1.0);
+    pitch.setDoubleClickReturnValue(true, 0.0);
+    pitch.textFromValueFunction = [](double value) {
+        const int semitones = juce::roundToInt(value);
+        return (semitones > 0 ? "+" : "") + juce::String{semitones} + " " + TRANS("semitones");
+    };
+    pitch.updateText();
+
+    for (auto* slider : {&speed, &pitch}) {
+        slider->setSliderStyle(juce::Slider::LinearHorizontal);
+        slider->setWantsKeyboardFocus(true);
+        slider->onValueChange = [this] { applyTuning(); };
+    }
+    normalButton.setButtonText(TRANS("Normal"));
+    normalButton.setTooltip(TRANS("Back to the speed and pitch of the recording"));
+    normalButton.onClick = [this] {
+        player.setTuning({});
+        update();
+    };
+}
+
+void BackingTrackPanel::applyTuning() {
+    player.setTuning({
+        .speedPercent = juce::roundToInt(speed.getValue()),
+        .semitones = juce::roundToInt(pitch.getValue()),
+    });
+    update();
+}
+
+void BackingTrackPanel::updateTuning(TrackTuning tuning) {
+    speed.setValue(tuning.speedPercent, juce::dontSendNotification);
+    pitch.setValue(tuning.semitones, juce::dontSendNotification);
+    normalButton.setEnabled(speed.isEnabled() && !tuning.isNormal());
+}
+
 void BackingTrackPanel::chooseFile() {
     const auto current = player.state().file;
     const auto folder = current == juce::File{}
@@ -160,13 +219,22 @@ void BackingTrackPanel::update() {
 
     message.setText(messageFor(status), juce::dontSendNotification);
     playButton.setButtonText(player.isPlaying() ? TRANS("Pause") : TRANS("Play"));
-    const std::array<juce::Component*, 7> needTrack{
-        &playButton, &position, &startButton, &loopStart, &endButton, &loopEnd, &loopButton
+    const std::array<juce::Component*, 9> needTrack{
+        &playButton,
+        &position,
+        &startButton,
+        &loopStart,
+        &endButton,
+        &loopEnd,
+        &loopButton,
+        &speed,
+        &pitch,
     };
     for (auto* child : needTrack) {
         child->setEnabled(hasTrack);
     }
     volume.setValue(state.volumeDb, juce::dontSendNotification);
+    updateTuning(state.tuning);
 
     const double seconds = hasTrack ? state.positionSeconds : 0.0;
     time.setText(
@@ -237,6 +305,15 @@ void BackingTrackPanel::resized() {
     loopEnd.setBounds(loopRow.removeFromLeft(loopTimeWidth));
     loopRow.removeFromLeft(padding);
     loopButton.setBounds(loopRow.removeFromLeft(buttonWidth));
+
+    area.removeFromTop(rowGap);
+    auto tuningRow = area.removeFromTop(rowHeight);
+    speedLabel.setBounds(tuningRow.removeFromLeft(tuningLabelWidth));
+    speed.setBounds(tuningRow.removeFromLeft(speedWidth));
+    tuningRow.removeFromLeft(padding);
+    pitchLabel.setBounds(tuningRow.removeFromLeft(tuningLabelWidth));
+    pitch.setBounds(tuningRow.removeFromLeft(pitchWidth));
+    normalButton.setBounds(tuningRow.removeFromRight(buttonWidth));
 }
 
 } // namespace valtor::standalone

@@ -66,8 +66,15 @@ void SessionShelf::saveTempo() {
     }
 }
 
-void SessionShelf::setRoot(const juce::File& folder) {
+void SessionShelf::prepareToLeave() {
+    if (companion.beforeLeaving) {
+        companion.beforeLeaving();
+    }
     saveTempo();
+}
+
+void SessionShelf::setRoot(const juce::File& folder) {
+    prepareToLeave();
     settings.setValue(rootKey, folder.getFullPathName());
     scan();
     startNew();
@@ -121,7 +128,7 @@ bool SessionShelf::open(int index) {
     if (index < 0 || std::cmp_greater_equal(index, entries.size())) {
         return false;
     }
-    saveTempo();
+    prepareToLeave();
     const auto folder = entries[static_cast<std::size_t>(index)].folder;
     auto session = folder.load();
     if (!session) {
@@ -136,10 +143,17 @@ void SessionShelf::show(const model::SessionFolder& folder, model::Session sessi
     metronome.setTempo(current.tempo);
     currentFolder = folder;
     settings.setValue(lastSessionKey, toFile(folder.path()).getFullPathName());
+    if (companion.afterOpening) {
+        companion.afterOpening();
+    }
+}
+
+juce::File SessionShelf::openFolder() const {
+    return currentFolder ? toFile(currentFolder->path()) : juce::File{};
 }
 
 void SessionShelf::startNew() {
-    saveTempo();
+    prepareToLeave();
     const auto names = sessionNames();
     const auto today = TRANS("Session") + " " + juce::Time::getCurrentTime().formatted("%Y-%m-%d");
     auto name = today;
@@ -148,6 +162,9 @@ void SessionShelf::startNew() {
     }
     current = model::Session{.name = name.toStdString(), .tempo = metronome.tempo()};
     currentFolder.reset();
+    if (companion.afterOpening) {
+        companion.afterOpening();
+    }
 }
 
 const model::SessionFolder* SessionShelf::savedFolder() {
@@ -232,7 +249,7 @@ bool SessionShelf::keepUnfinishedTake() {
     if (unfinished.empty()) {
         return false;
     }
-    saveTempo();
+    prepareToLeave();
     const auto kept = unfinished.front();
     auto session = kept.folder.load();
     if (!session || !kept.folder.finishTake(*session, kept.take)) {

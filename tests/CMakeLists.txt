@@ -35,6 +35,7 @@ add_executable(valtor_unit_tests
     unit/engine/PeakMeterTests.cpp
     unit/engine/PedalCompressorUnitTests.cpp
     unit/engine/PitchDetectorTests.cpp
+    unit/engine/PitchTimeStretcherTests.cpp
     unit/engine/PowerAmpTests.cpp
     unit/engine/QualityTests.cpp
     unit/engine/RateConverterTests.cpp
@@ -107,6 +108,7 @@ valtor_add_strict_sources(valtor_app_tests
     app/AutomationTests.cpp
     app/BackingTrackPanelTests.cpp
     app/BackingTrackPlayerTests.cpp
+    app/BackingTrackTuningTests.cpp
     app/BrowserViewTests.cpp
     app/ChainStripTests.cpp
     ../standalone/LiveOutputHelp.cpp
@@ -118,6 +120,7 @@ valtor_add_strict_sources(valtor_app_tests
     ../standalone/recorder/RecordPanel.cpp
     ../standalone/recorder/SessionDetails.cpp
     ../standalone/recorder/SessionShelf.cpp
+    ../standalone/recorder/SessionTrack.cpp
     ../standalone/recorder/TakeControls.cpp
     ../standalone/recorder/TakeDesk.cpp
     ../standalone/recorder/TakeExporter.cpp
@@ -128,6 +131,7 @@ valtor_add_strict_sources(valtor_app_tests
     ../standalone/practice/BackingTrack.cpp
     ../standalone/practice/BackingTrackPanel.cpp
     ../standalone/practice/BackingTrackPlayer.cpp
+    ../standalone/practice/StretchedReader.cpp
     ../standalone/practice/TrackDecoder.cpp
     ../standalone/practice/TrackPlayback.cpp
     ../standalone/practice/TrackPositionBar.cpp
@@ -136,6 +140,7 @@ valtor_add_strict_sources(valtor_app_tests
     app/Main.cpp
     app/RecordPanelTests.cpp
     app/SessionShelfTests.cpp
+    app/SessionTrackTests.cpp
     app/TakeDeskTests.cpp
     app/TakeExporterTests.cpp
     app/TakePlayerTests.cpp

@@ -40,6 +40,10 @@ public:
     /// The shortest section that can repeat, in frames.
     [[nodiscard]] std::int64_t minimumLoop() const noexcept;
 
+    [[nodiscard]] bool canRepeat(TrackLoop section) const noexcept {
+        return section.end - section.start >= minimumLoop();
+    }
+
     [[nodiscard]] BackingTrack::Frame next() noexcept;
 
     /// The frame that is read next.
