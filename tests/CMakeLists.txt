@@ -88,12 +88,19 @@ juce_add_console_app(valtor_app_tests)
 valtor_add_strict_sources(valtor_app_tests
     app/AudioToolChainTests.cpp
     app/AutomationTests.cpp
+    app/BackingTrackPlayerTests.cpp
     app/BrowserViewTests.cpp
     app/ChainStripTests.cpp
     ../standalone/SettingsFile.cpp
     ../standalone/audio/AudioToolChain.cpp
     ../standalone/audio/SafeDeviceManager.cpp
     ../standalone/audio/SafePlayback.cpp
+    ../standalone/practice/BackingTrack.cpp
+    ../standalone/practice/BackingTrackPlayer.cpp
+    ../standalone/practice/TrackDecoder.cpp
+    ../standalone/practice/TrackPlayback.cpp
+    ../standalone/practice/TrackReader.cpp
+    support/AllocationGuard.cpp
     app/Main.cpp
     app/MicrophonePanelTests.cpp
     app/SafeDeviceManagerTests.cpp
@@ -102,6 +109,8 @@ valtor_add_strict_sources(valtor_app_tests
     app/QualityTests.cpp
     app/RigUndoTests.cpp
     app/SettingsFileTests.cpp
+    app/TrackDecoderTests.cpp
+    app/TrackReaderTests.cpp
     app/TunerViewTests.cpp
     app/UnitEditorTests.cpp
     app/ValtorEditorTests.cpp
