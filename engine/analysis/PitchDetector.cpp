@@ -3,6 +3,7 @@
 #include "engine/dsp/DotProduct.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <numbers>
@@ -59,6 +60,7 @@ public:
     /// The "normalised square difference" of McLeod and Wyvill: 1 if the sound
     /// repeats exactly after this many samples, about 0 if it is unrelated.
     [[nodiscard]] double at(std::size_t lag) const {
+        assert(lag <= sound.size());
         const auto length = sound.size() - lag;
         const double energy = energyBefore[length] + totalEnergy() - energyBefore[lag];
         const float product = dotProduct(sound.first(length), sound.last(length));
@@ -71,7 +73,8 @@ private:
     std::vector<double> energyBefore;
 };
 
-/// Fits a parabola through three neighbouring values with the highest in the middle.
+/// Fits a parabola through three neighbouring values. The highest must be in the middle,
+/// which keeps the peak within half a sample of it.
 Peak interpolatePeak(std::size_t lag, double before, double middle, double after) {
     const double curvature = before - 2.0 * middle + after;
     if (curvature >= 0.0) {
@@ -129,8 +132,12 @@ double refinePeriod(std::span<const float> sound, Peak rough) {
                 bestSimilarity = candidate;
             }
         }
-        const auto peak =
-            interpolatePeak(best, similarity.at(best - 1), bestSimilarity, similarity.at(best + 1));
+        const double before = similarity.at(best - 1);
+        const double after = similarity.at(best + 1);
+        if (before > bestSimilarity || after > bestSimilarity) {
+            break; // No peak here, as when the note changes. A parabola could end anywhere.
+        }
+        const auto peak = interpolatePeak(best, before, bestSimilarity, after);
         if (peak.height < refinementTolerance * rough.height) {
             break;
         }
