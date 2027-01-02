@@ -18,6 +18,7 @@ LookupCurve makePlateTable(const ColdClipperCircuit& circuit) {
                 const double current =
                     findRootOfRising(0.0, circuit.supplyVolts / totalOhms, [&](double amperes) {
                         return amperes - triodePlateCurrent(
+                                             circuit.tube,
                                              circuit.supplyVolts - amperes * totalOhms,
                                              gridVolts - amperes * circuit.cathodeOhms
                                          );

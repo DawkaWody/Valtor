@@ -37,13 +37,14 @@ juce::String textFor(TakeRecorder::EndReason reason) {
 TakeDesk::TakeDesk(
     plugin::ValtorProcessor& liveProcessor,
     SessionShelf& sessionShelf,
-    Metronome& metronome,
+    Metronome& metronomeToUse,
     TakeRecorder::Options recorderOptions
 )
     : processor(liveProcessor)
     , shelf(sessionShelf)
+    , metronome(metronomeToUse)
     , options(std::move(recorderOptions))
-    , takeRecorder(metronome, options) {
+    , takeRecorder(metronomeToUse, options) {
     if (shelf.numUnreadable() > 0) {
         tell(
             TRANS(
@@ -275,6 +276,7 @@ void TakeDesk::exportTake(
         .source = toFile(withCurrentRig ? files.dry : files.wet),
         .destination = destination,
         .rig = {},
+        .beatsPerMinute = metronome.tempo(),
     };
     if (withCurrentRig) {
         processor.getHeardState(job.rig);

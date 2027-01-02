@@ -20,6 +20,38 @@ constexpr double longestTailSeconds = 30.0;
 constexpr double tailFadeSeconds = 5.0;
 constexpr int waitForThreadMs = 10000;
 
+/// Tells a processor that a song with one tempo starts together with the take, for as
+/// long as this object exists.
+class TakePlayHead final : public juce::AudioPlayHead {
+public:
+    TakePlayHead(juce::AudioProcessor& processorToTell, double tempo, double sampleRate)
+        : processor(processorToTell)
+        , beatsPerMinute(tempo)
+        , beatsPerSample(tempo / (60.0 * sampleRate)) {
+        processor.setPlayHead(this);
+    }
+
+    ~TakePlayHead() override { processor.setPlayHead(nullptr); }
+
+    void setSample(juce::int64 newSample) { sample = newSample; }
+
+    [[nodiscard]] juce::Optional<PositionInfo> getPosition() const override {
+        PositionInfo position;
+        position.setBpm(beatsPerMinute);
+        position.setPpqPosition(static_cast<double>(sample) * beatsPerSample);
+        position.setIsPlaying(true);
+        return position;
+    }
+
+private:
+    juce::AudioProcessor& processor;
+    double beatsPerMinute;
+    double beatsPerSample;
+    juce::int64 sample = 0;
+
+    JUCE_DECLARE_NON_COPYABLE(TakePlayHead)
+};
+
 } // namespace
 
 enum class TailState { continues, finished, failed };
@@ -180,6 +212,7 @@ bool TakeExporter::playThroughRig(juce::AudioFormatReader& reader, Output& outpu
     processor->setNonRealtime(true);
     processor->setStateInformation(job.rig.getData(), static_cast<int>(job.rig.getSize()));
     processor->prepareToPlay(reader.sampleRate, blockSize);
+    TakePlayHead playHead{*processor, job.beatsPerMinute, reader.sampleRate};
 
     const auto length = reader.lengthInSamples;
     const auto longest = length + static_cast<juce::int64>(longestTailSeconds * reader.sampleRate);
@@ -191,6 +224,7 @@ bool TakeExporter::playThroughRig(juce::AudioFormatReader& reader, Output& outpu
         buffer.clear();
         const auto numGuitar = std::clamp<juce::int64>(length - start, 0, blockSize);
         reader.read(&buffer, 0, static_cast<int>(numGuitar), start, true, false);
+        playHead.setSample(start);
         processor->processBlock(buffer, midi);
 
         const int first = static_cast<int>(std::clamp<juce::int64>(-position, 0, blockSize));

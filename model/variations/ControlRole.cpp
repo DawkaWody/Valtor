@@ -28,7 +28,11 @@ constexpr std::array<std::string_view, 5> carefulWords{
     "resonance",
     "threshold",
 };
+/// The cleanest first.
 constexpr std::array<std::string_view, 4> outputIds{"level", "outputLevel", "output", "master"};
+
+/// Only the whole id counts, because the tubes of a preamp may change.
+constexpr std::string_view preampKindId = "preamp";
 
 /// Splits an id such as "microphone1Level" into "microphone", "1" and "level".
 Words wordsOf(std::string_view id) {
@@ -60,7 +64,7 @@ bool isOffOn(std::span<const std::string_view> choices) {
 
 ControlRole roleOf(const engine::UnitDescription& unit, const engine::ParameterDescription& knob) {
     const auto words = wordsOf(knob.id);
-    if (knob.maximum <= knob.minimum || hasAnyOf(words, fixedWords)) {
+    if (knob.maximum <= knob.minimum || knob.id == preampKindId || hasAnyOf(words, fixedWords)) {
         return ControlRole::fixed;
     }
     if (!knob.choices.empty()) {
@@ -74,6 +78,18 @@ ControlRole roleOf(const engine::UnitDescription& unit, const engine::ParameterD
 
 bool isOutputLevel(const engine::ParameterDescription& knob) {
     return knob.choices.empty() && std::ranges::find(outputIds, knob.id) != outputIds.end();
+}
+
+std::vector<std::size_t> outputLevelsOf(const engine::UnitDescription& unit) {
+    std::vector<std::size_t> levels;
+    for (const auto id : outputIds) {
+        for (std::size_t i = 0; i < unit.parameters.size(); ++i) {
+            if (unit.parameters[i].id == id && isOutputLevel(unit.parameters[i])) {
+                levels.push_back(i);
+            }
+        }
+    }
+    return levels;
 }
 
 } // namespace valtor::model

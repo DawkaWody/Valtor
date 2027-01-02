@@ -2,6 +2,7 @@
 #include "tests/support/TemporaryFolder.h"
 #include "ui/MainView.h"
 #include "ui/theme/ValtorLookAndFeel.h"
+#include "ui/units/ControlPages.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -23,6 +24,17 @@ void saveForReview(const juce::Image& image, const juce::String& name) {
     juce::FileOutputStream stream{file};
     REQUIRE(stream.openedOk());
     juce::PNGImageFormat{}.writeImageToStream(image, stream);
+}
+
+/// Turns to the front panel (0) or the components (1) wherever a unit has them.
+void showControlPage(const juce::Component& parent, int page) {
+    for (auto* child : parent.getChildren()) {
+        if (auto* pages = dynamic_cast<valtor::ui::ControlPages*>(child)) {
+            pages->showPage(static_cast<valtor::ui::ControlPages::Page>(page));
+        } else {
+            showControlPage(*child, page);
+        }
+    }
 }
 
 } // namespace
@@ -178,6 +190,39 @@ TEST_CASE("ValtorEditor shows a split at the default and minimum size", "[app][e
         const auto image = editor->createComponentSnapshot(editor->getLocalBounds());
         CHECK(image.getWidth() == width);
         saveForReview(image, name);
+    }
+
+    processor.editorBeingDeleted(editor.get());
+}
+
+TEST_CASE("ValtorEditor shows the components of amps and pedals at every size", "[app][editor]") {
+    ValtorProcessor processor;
+    auto& rig = processor.rigController();
+    for (const auto* unitId : {"amp.custom", "amp.modernHighGain", "drive.midPushOverdrive"}) {
+        REQUIRE(rig.addUnit(unitId, 0).has_value());
+    }
+    const auto units = rig.units();
+    const std::unique_ptr<juce::AudioProcessorEditor> editor{processor.createEditorAndMakeActive()};
+
+    for (const auto& [width, height] : {std::tuple{920, 660}, std::tuple{640, 580}}) {
+        editor->setSize(width, height);
+        for (std::size_t i = 0; i < 3; ++i) {
+            for (const auto page : {0, 1}) {
+                for (auto* child : editor->getChildren()) {
+                    if (auto* view = dynamic_cast<valtor::ui::MainView*>(child)) {
+                        view->selectUnit(units[i].instanceId);
+                        showControlPage(*view, page);
+                    }
+                }
+                const auto image = editor->createComponentSnapshot(editor->getLocalBounds());
+                CHECK(image.getWidth() == width);
+                saveForReview(
+                    image,
+                    juce::String{"components-"} + units[i].description->id.data() + "-" +
+                        juce::String{page} + "-" + juce::String{width}
+                );
+            }
+        }
     }
 
     processor.editorBeingDeleted(editor.get());

@@ -50,6 +50,7 @@ void RigController::prepare(const engine::ProcessSpec& spec) {
     const std::scoped_lock lock{mutex};
     currentSpec = spec;
     forEachUnit(entries, [&spec](const Entry& entry) { entry.slot->prepare(spec); });
+    modulatorBank->prepare(spec.sampleRate);
     publish();
     player.prepare(spec.sampleRate);
 }
@@ -59,6 +60,7 @@ void RigController::restart() {
     const auto spec = currentSpec;
     if (spec) {
         forEachUnit(entries, [](const Entry& entry) { entry.slot->restart(); });
+        modulatorBank->prepare(spec->sampleRate);
         publish();
         player.prepare(spec->sampleRate);
     }
@@ -71,6 +73,20 @@ std::optional<InstanceId> RigController::addUnit(std::string_view unitId, const 
         return std::nullopt;
     }
     auto entry = makeEntry({.unitId = std::string{unitId}, .parameters = {}, .file = {}});
+    if (!entry) {
+        return std::nullopt;
+    }
+    const auto id = entry->instanceId;
+    const auto index = std::clamp(place.index, 0, static_cast<int>(series->size()));
+    series->insert(series->begin() + index, std::move(*entry));
+    publish();
+    return id;
+}
+
+std::optional<InstanceId> RigController::addUnit(const UnitState& state, const Place& place) {
+    const std::scoped_lock lock{mutex};
+    auto* series = entries.seriesAt(place);
+    auto entry = series != nullptr ? makeEntry(state) : std::nullopt;
     if (!entry) {
         return std::nullopt;
     }
@@ -338,7 +354,8 @@ void RigController::clearFile(InstanceId id) {
     replaceSlot(*entry, std::make_shared<engine::UnitSlot>(std::move(unit), selection));
 }
 
-UnitInfo RigController::infoFor(const Entry& entry) {
+UnitInfo
+RigController::infoFor(const Entry& entry, const engine::ModulatorValues& modulatorValues) {
     UnitInfo info{
         .instanceId = entry.instanceId,
         .description = &entry.slot->description(),
@@ -350,6 +367,7 @@ UnitInfo RigController::infoFor(const Entry& entry) {
         .automationSlots = {},
         .fileProblem = entry.isFileMissing ? entry.slot->fileProblem() : engine::FileProblem::none,
         .capturedGear = entry.slot->capturedGear(),
+        .modulation = modulationOf(*entry.slot, modulatorValues),
     };
     for (int i = 0; i < entry.slot->switchIndex(); ++i) {
         info.parameters.push_back(entry.slot->parameter(i));
@@ -363,15 +381,18 @@ UnitInfo RigController::infoFor(const Entry& entry) {
 std::vector<UnitInfo> RigController::units() const {
     const std::scoped_lock lock{mutex};
     std::vector<UnitInfo> result;
-    forEachUnit(entries, [&result](const Entry& entry) { result.push_back(infoFor(entry)); });
+    const auto values = modulatorBank->shownValues();
+    forEachUnit(entries, [&](const Entry& entry) { result.push_back(infoFor(entry, values)); });
     return result;
 }
 
 engine::Routing<UnitInfo> RigController::layout() const {
     const std::scoped_lock lock{mutex};
-    return engine::convertRouting<UnitInfo>(entries, &infoFor, [](const Entry& mix, int /*path*/) {
-        return infoFor(mix);
-    });
+    const auto values = modulatorBank->shownValues();
+    const auto infoOf = [&values](const Entry& entry) { return infoFor(entry, values); };
+    return engine::convertRouting<UnitInfo>(
+        entries, infoOf, [&infoOf](const Entry& mix, int /*path*/) { return infoOf(mix); }
+    );
 }
 
 float RigController::takePeak(InstanceId id) {
@@ -393,6 +414,7 @@ RigUnits RigController::unitsOf(const RigSnapshot& snapshot) {
         }
     );
     units.scenes = snapshot.scenes;
+    units.modulators = snapshot.modulators;
     return units;
 }
 
@@ -400,6 +422,7 @@ RigSnapshot RigController::snapshot() const {
     const std::scoped_lock lock{mutex};
     RigSnapshot snapshot;
     snapshot.scenes = currentScenes();
+    snapshot.modulators = modulatorsOf(*modulatorBank);
     const auto snapshotOf = [&snapshot](const Entry& entry) {
         SnapshotUnit unit{
             .instanceId = entry.instanceId, .state = settingsOf(*entry.slot, snapshot.scenes)
@@ -419,13 +442,20 @@ void RigController::restore(const RigUnits& states) {
     const std::scoped_lock lock{mutex};
     selection = std::make_shared<engine::SceneSelection>();
     applyScenes(states.scenes);
+    modulatorBank = std::make_shared<engine::ModulatorBank>();
+    applyModulators(*modulatorBank, states.modulators);
+    if (currentSpec) {
+        modulatorBank->prepare(currentSpec->sampleRate);
+    }
     std::set<int> usedAutomationSlots;
+    TargetCounts targetCounts{};
     entries = engine::convertRouting<Entry>(
         states,
         [&](const UnitState& state) {
             auto entry = makeEntry(state);
             if (entry) {
                 applyAutomation(*entry->slot, state, usedAutomationSlots);
+                applyModulation(*entry->slot, state, *modulatorBank, targetCounts);
             }
             return entry;
         },
@@ -433,6 +463,7 @@ void RigController::restore(const RigUnits& states) {
             const auto state = withoutSwitch(saved);
             auto entry = makePathMix(state, path);
             applyAutomation(*entry.slot, state, usedAutomationSlots);
+            applyModulation(*entry.slot, state, *modulatorBank, targetCounts);
             return entry;
         }
     );
@@ -441,7 +472,9 @@ void RigController::restore(const RigUnits& states) {
 
 void RigController::restoreSnapshot(const RigSnapshot& snapshot) {
     const std::scoped_lock lock{mutex};
+    applyModulators(*modulatorBank, snapshot.modulators);
     std::set<int> usedAutomationSlots;
+    TargetCounts targetCounts{};
     const auto keep = [&](const SnapshotUnit& unit) -> std::optional<Entry> {
         const auto* existing = find(unit.instanceId);
         if (existing == nullptr || existing->file != unit.state.file) {
@@ -453,6 +486,7 @@ void RigController::restoreSnapshot(const RigSnapshot& snapshot) {
     const auto finish = [&](Entry& entry, const SnapshotUnit& unit) {
         entry.instanceId = unit.instanceId;
         applyAutomation(*entry.slot, unit.state, usedAutomationSlots);
+        applyModulation(*entry.slot, unit.state, *modulatorBank, targetCounts);
     };
     auto restored = engine::convertRouting<Entry>(
         snapshot,
@@ -553,7 +587,7 @@ engine::SlotRouting RigController::slots() const {
 
 void RigController::publish() {
     if (currentSpec) { // Before that, nothing could play the units.
-        player.setChain(slots(), *currentSpec, selection);
+        player.setChain(slots(), *currentSpec, selection, modulatorBank);
     }
     ++revision;
 }

@@ -6,16 +6,14 @@
 #include <cmath>
 
 using namespace valtor::model;
-using valtor::tests::guitarRiff;
-using valtor::tests::loudnessDb;
+using valtor::tests::rigLoudnessDb;
 
 TEST_CASE("Built-in presets are about equally loud", "[model][preset]") {
-    const auto riff = guitarRiff();
     const auto presets = builtInPresets();
-    const double reference = loudnessDb(presets.front().units, riff);
+    const double reference = rigLoudnessDb(presets.front().units);
 
     for (const auto& preset : presets) {
-        const double difference = loudnessDb(preset.units, riff) - reference;
+        const double difference = rigLoudnessDb(preset.units) - reference;
         CAPTURE(preset.name, difference);
         CHECK(std::abs(difference) < 1.5);
     }

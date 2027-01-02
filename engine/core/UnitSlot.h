@@ -6,10 +6,12 @@
 #include "engine/core/Unit.h"
 #include "engine/dsp/AlignmentDelay.h"
 #include "engine/dsp/SmoothedValue.h"
+#include "engine/modulators/ModulatorBank.h"
 
 #include <array>
 #include <atomic>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace valtor::engine {
@@ -24,6 +26,9 @@ inline constexpr int noAutomationSlot = -1;
 ///
 /// A knob or switch with an automation slot belongs to the DAW, so it is the same
 /// in all scenes. The functions without a scene are about the one that plays.
+///
+/// Modulators move knobs around these settings but never change them. Which of them
+/// moves a knob, and how far, is the same in all scenes.
 ///
 /// Settings may be changed from any thread while audio is running.
 class UnitSlot {
@@ -61,6 +66,14 @@ public:
     /// Audio thread. Moves whatever this slot is assigned to, from 0 to 1.
     void applyAutomation(int automationSlot, float position) noexcept;
 
+    /// Lets a modulator move a knob by up to this share of its travel, from -1 to 1.
+    /// Nothing means that it leaves the knob alone. Switches and lists never move.
+    void setModulation(int index, int modulator, std::optional<float> amount) noexcept;
+    [[nodiscard]] std::optional<float> modulation(int index, int modulator) const noexcept;
+
+    /// Audio thread. Moves the knobs to where the modulators are now.
+    void applyModulators(const ModulatorValues& values) noexcept;
+
     /// The level after this unit.
     [[nodiscard]] PeakMeter& meter() noexcept { return peakMeter; }
 
@@ -87,6 +100,7 @@ public:
 private:
     [[nodiscard]] std::atomic<float>& storedParameter(int scene, int index) noexcept;
     [[nodiscard]] const std::atomic<float>& storedParameter(int scene, int index) const noexcept;
+    [[nodiscard]] std::size_t modulationPosition(int index, int modulator) const noexcept;
     void setParameterInAllScenes(int index, float value) noexcept;
     void setBypassedInAllScenes(bool shouldBeBypassed) noexcept;
 
@@ -104,10 +118,15 @@ private:
     std::vector<std::atomic<float>> parameters; // Those of the first scene, then the next.
     std::array<std::atomic<bool>, numScenes> bypassed{};
     std::vector<std::atomic<int>> automationSlots;
+    /// Those of the first knob, then the next. Not a number means no modulation.
+    std::vector<std::atomic<float>> modulationAmounts;
+    std::atomic<bool> hasModulation{false};
     PeakMeter peakMeter;
 
     // Used only by the audio thread, or while audio is stopped.
     std::vector<float> appliedParameters;
+    std::vector<float> movements; // By modulators, one for each knob.
+    bool isModulated = false;
     AudioStorage dryAudio;
     AlignmentDelay dryDelay;
     int numChannels = 0;

@@ -8,8 +8,8 @@ namespace {
 
 using Json = nlohmann::json;
 
-// Version 2 added parallel paths and scenes.
-constexpr int currentFormatVersion = 2;
+// Version 2 added parallel paths and scenes, version 3 modulators.
+constexpr int currentFormatVersion = 3;
 constexpr auto formatVersionKey = "formatVersion";
 constexpr auto nameKey = "name";
 constexpr auto tagsKey = "tags";

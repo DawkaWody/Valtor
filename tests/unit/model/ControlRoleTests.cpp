@@ -47,6 +47,32 @@ TEST_CASE("Variations tell knobs by what they do", "[model][variations]") {
     CHECK(roleIn("cabinet.openBack1x12", "microphone2On") == ControlRole::onOff);
 }
 
+TEST_CASE("Variations exchange parts of an amp but not its kind", "[model][variations]") {
+    CHECK(roleIn("amp.custom", "preamp") == ControlRole::fixed);
+    for (const auto* part : {"preampTube", "toneStack", "powerTube", "transformer"}) {
+        CAPTURE(part);
+        CHECK(roleIn("amp.custom", part) == ControlRole::choice);
+        CHECK(roleIn("amp.modernHighGain", part) == ControlRole::choice);
+    }
+    for (const auto* knob : {"bias", "sag", "presence", "depth"}) {
+        CAPTURE(knob);
+        CHECK(roleIn("amp.modernHighGain", knob) == ControlRole::shaping);
+    }
+    CHECK(roleIn("drive.midPushOverdrive", "diodes") == ControlRole::choice);
+    CHECK(roleIn("drive.hardClipDistortion", "diodes") == ControlRole::choice);
+}
+
+TEST_CASE("A clean level knob comes before the master of an amp", "[model][variations]") {
+    for (const auto* unit : valtor::engine::allUnitDescriptions()) {
+        if (unit->id == "amp.custom") {
+            const auto levels = outputLevelsOf(*unit);
+            REQUIRE(levels.size() == 2);
+            CHECK(unit->parameters[levels[0]].id == "level");
+            CHECK(unit->parameters[levels[1]].id == "master");
+        }
+    }
+}
+
 TEST_CASE("Variations know the role of knobs they have never seen", "[model][variations]") {
     constexpr std::array<std::string_view, 3> tubes{"Bright", "Warm", "Loud"};
     const ParameterDescription tubeType{

@@ -12,7 +12,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <iterator>
+#include <map>
 #include <stop_token>
 #include <string>
 #include <utility>
@@ -71,6 +73,13 @@ std::vector<ControlChange> allChanges(const VariationSet& set) {
     return changes;
 }
 
+/// An amp or pedal with other settings than usual, before a cabinet.
+RigUnits rigWith(std::string id, std::map<std::string, float, std::less<>> settings) {
+    auto changed = unit(std::move(id));
+    changed.parameters = std::move(settings);
+    return {changed, unit("cabinet.openBack1x12")};
+}
+
 /// Whether a change only makes up for a difference in loudness.
 bool isLevelChange(const ControlChange& change) {
     return change.knob != nullptr && isOutputLevel(*change.knob);
@@ -123,17 +132,29 @@ TEST_CASE(
 }
 
 TEST_CASE("Variations are about as loud as the original", "[model][variations][slow]") {
-    const auto riff = valtor::tests::guitarRiff(); // Not the one that they were made with.
-    const auto units = GENERATE(defaultRig().units, bluesRig());
+    const auto units = GENERATE(
+        defaultRig().units,
+        bluesRig(),
+        rigWith("amp.custom", {{"preamp", 0.0F}}),
+        rigWith("amp.custom", {{"preamp", 1.0F}}),
+        rigWith("amp.custom", {{"preamp", 2.0F}}),
+        rigWith("amp.modernHighGain", {{"preampTube", 2.0F}, {"powerTube", 3.0F}}),
+        rigWith("drive.midPushOverdrive", {{"diodes", 1.0F}}),
+        rigWith("drive.hardClipDistortion", {{"diodes", 2.0F}})
+    );
     const Workshop workshop{units};
-    const double original = valtor::tests::loudnessDb(units, riff);
+    const double original = valtor::tests::rigLoudnessDb(units); // With another riff.
 
-    const auto set = workshop.make({.reach = 0.5F, .maySwitch = true});
+    const auto set = makeVariations(
+        {.rig = workshop.rig.snapshot(),
+         .limits = {.reach = 0.5F, .maySwitch = true},
+         .seed = 1,
+         .count = 1}
+    );
 
     REQUIRE_FALSE(set.variations.empty());
     for (const auto& variation : set.variations) {
-        const double difference =
-            valtor::tests::loudnessDb(workshop.with(variation), riff) - original;
+        const double difference = valtor::tests::rigLoudnessDb(workshop.with(variation)) - original;
         CAPTURE(difference);
         CHECK(difference < 3.0);
         CHECK(difference > -6.0);
@@ -271,5 +292,18 @@ TEST_CASE("Variations fit until the rig they were made for changes", "[model][va
     CHECK(set.fits(workshop.rig.snapshot()));
 
     workshop.rig.setParameter(amp, 1, 1.0F);
+    CHECK_FALSE(set.fits(workshop.rig.snapshot()));
+}
+
+TEST_CASE("Variations don't fit a rig with other modulators", "[model][variations][slow]") {
+    Workshop workshop{defaultRig().units};
+    const auto amp = workshop.idOf("amp.sparklingClean");
+    const auto lfo = workshop.rig.addModulator(valtor::engine::ModulatorKind::lfo);
+    REQUIRE(lfo.has_value());
+    const VariationSet set{.original = workshop.rig.snapshot(), .variations = {}};
+    CHECK(set.fits(workshop.rig.snapshot()));
+
+    REQUIRE(workshop.rig.setModulation(amp, 0, *lfo, 0.5F));
+
     CHECK_FALSE(set.fits(workshop.rig.snapshot()));
 }

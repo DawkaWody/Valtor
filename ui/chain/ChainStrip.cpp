@@ -206,7 +206,15 @@ engine::Place ChainStrip::placeAfterSelected() const {
 }
 
 void ChainStrip::addUnit(std::string_view unitId) {
-    if (const auto id = rig.addUnit(unitId, placeAfterSelected())) {
+    showAdded(rig.addUnit(unitId, placeAfterSelected()));
+}
+
+void ChainStrip::addUnit(const model::UnitState& state) {
+    showAdded(rig.addUnit(state, placeAfterSelected()));
+}
+
+void ChainStrip::showAdded(std::optional<model::InstanceId> id) {
+    if (id) {
         selected = id;
         refresh();
         notifyEdited();

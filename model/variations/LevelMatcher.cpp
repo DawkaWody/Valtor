@@ -16,6 +16,9 @@ namespace {
 /// Differences up to this can't be told from a change of the sound.
 constexpr double goodEnoughDb = 0.5;
 constexpr double largestErrorDb = 1.0;
+/// Where loud notes stick out much more than before, a level that is safe for them leaves
+/// normal playing too quiet.
+constexpr double largestLossDb = 3.0;
 constexpr int maximumRounds = 4;
 /// Rigs with more level knobs than this could try for too long.
 constexpr std::size_t maximumGroups = 2;
@@ -34,6 +37,10 @@ ControlChange movedBy(ControlChange level, double amountDb) {
         static_cast<double>(engine::positionOfValue(knob, level.before)) + amountDb / dbPerTurn;
     level.after = engine::valueAtPosition(knob, static_cast<float>(position));
     return level;
+}
+
+bool isTooQuiet(const SoundPrint& sound, const SoundPrint& original) {
+    return sound.normalDb < original.normalDb - largestLossDb;
 }
 
 /// Whether a unit is still on after the changes.
@@ -84,8 +91,8 @@ LevelMatcher::levelKnobOf(const UnitInfo& unit, const VariationLimits& limits) {
         return std::nullopt;
     }
     const auto knobs = unit.description->parameters;
-    for (std::size_t i = 0; i < knobs.size(); ++i) {
-        if (isOutputLevel(knobs[i]) && unit.automationSlots[i] == engine::noAutomationSlot) {
+    for (const auto i : outputLevelsOf(*unit.description)) {
+        if (unit.automationSlots[i] == engine::noAutomationSlot) {
             return ControlChange{
                 .unit = unit.instanceId,
                 .control = static_cast<int>(i),
@@ -112,7 +119,9 @@ std::optional<LevelMatcher::Match> LevelMatcher::match(const std::vector<Control
         return std::nullopt;
     }
     if (std::abs(excessLoudness(sound, original)) <= goodEnoughDb) {
-        return Match{.changes = changes, .sound = sound};
+        return isTooQuiet(sound, original)
+                   ? std::nullopt
+                   : std::optional{Match{.changes = changes, .sound = sound}};
     }
     for (const auto& group : groups) {
         const bool canBeUsed = std::ranges::all_of(group, [&changes](const ControlChange& level) {
@@ -125,7 +134,8 @@ std::optional<LevelMatcher::Match> LevelMatcher::match(const std::vector<Control
             return matched;
         }
     }
-    if (std::abs(excessLoudness(sound, original)) <= largestErrorDb) {
+    if (std::abs(excessLoudness(sound, original)) <= largestErrorDb &&
+        !isTooQuiet(sound, original)) {
         return Match{.changes = changes, .sound = sound};
     }
     return std::nullopt;
@@ -147,7 +157,7 @@ std::optional<LevelMatcher::Match> LevelMatcher::matchWith(
         }
         const double nextExcess = excessLoudness(result.sound, original);
         if (std::abs(nextExcess) <= goodEnoughDb) {
-            return result;
+            return isTooQuiet(result.sound, original) ? std::nullopt : std::optional{result};
         }
         effect = std::clamp(
             (nextExcess - excess) / (nextAmount - amount), smallestEffect, largestEffect

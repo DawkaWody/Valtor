@@ -1,5 +1,6 @@
 #include "engine/units/UnitRegistry.h"
 
+#include "engine/units/amp/CustomAmpUnit.h"
 #include "engine/units/amp/ModernHighGainAmpUnit.h"
 #include "engine/units/amp/NeuralCaptureUnit.h"
 #include "engine/units/amp/SparklingCleanAmpUnit.h"
@@ -33,6 +34,7 @@ std::unique_ptr<Unit> makeUnit() {
 constexpr auto factories = std::to_array<UnitFactory>({
     &makeUnit<AnalogChorusUnit>,
     &makeUnit<CleanBoostUnit>,
+    &makeUnit<CustomAmpUnit>,
     &makeUnit<DigitalDelayUnit>,
     &makeUnit<FourStagePhaserUnit>,
     &makeUnit<HardClipDistortionUnit>,

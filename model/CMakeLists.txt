@@ -1,15 +1,19 @@
 # Rig data and file formats. It must not depend on JUCE.
 valtor_add_library(valtor_model
     history/RigHistory.cpp
+    library/AmpLibrary.cpp
     library/BrowserItem.cpp
     library/BuiltInPresets.cpp
     library/Favourites.cpp
     library/Preset.cpp
     library/PresetLibrary.cpp
+    library/SavedAmp.cpp
     library/TextFile.cpp
     rig/DefaultRig.cpp
     rig/DelayTempo.cpp
+    rig/ModulatorSettings.cpp
     rig/RigController.cpp
+    rig/RigModulators.cpp
     rig/RigState.cpp
     rig/SceneList.cpp
     rig/SlotSettings.cpp

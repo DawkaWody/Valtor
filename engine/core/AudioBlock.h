@@ -20,19 +20,32 @@ public:
 
     [[nodiscard]] std::span<float> channel(int index) const noexcept {
         assert(index >= 0 && index < channelTotal);
-        return {channels[index], static_cast<std::size_t>(sampleTotal)};
+        return {channels[index] + firstSample, static_cast<std::size_t>(sampleTotal)};
     }
 
     /// The same audio, limited to the first channels.
     [[nodiscard]] AudioBlock firstChannels(int count) const noexcept {
         assert(count >= 0 && count <= channelTotal);
-        return {channels, count, sampleTotal};
+        return {channels, count, sampleTotal, firstSample};
+    }
+
+    /// A part of the same audio.
+    [[nodiscard]] AudioBlock section(int start, int length) const noexcept {
+        assert(start >= 0 && length >= 0 && start + length <= sampleTotal);
+        return {channels, channelTotal, length, firstSample + start};
     }
 
 private:
+    AudioBlock(float* const* channelData, int channelCount, int sampleCount, int start) noexcept
+        : channels(channelData)
+        , channelTotal(channelCount)
+        , sampleTotal(sampleCount)
+        , firstSample(start) {}
+
     float* const* channels;
     int channelTotal;
     int sampleTotal;
+    int firstSample = 0;
 };
 
 } // namespace valtor::engine

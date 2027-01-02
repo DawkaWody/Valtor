@@ -2,6 +2,9 @@
 
 #include "engine/core/UnitDescription.h"
 
+#include <cstddef>
+#include <vector>
+
 namespace valtor::model {
 
 /// How variations may treat a knob.
@@ -16,7 +19,8 @@ enum class ControlRole {
     choice,
     /// A knob that only says off or on.
     onOff,
-    /// Levels and places in the stereo sound, which don't belong to the character.
+    /// Levels and places in the stereo sound, which don't belong to the character. Also
+    /// the kind of preamp, because with another one it would be another amp.
     fixed,
 };
 
@@ -27,5 +31,9 @@ roleOf(const engine::UnitDescription& unit, const engine::ParameterDescription& 
 
 /// Whether a knob sets how loud the sound leaves the unit.
 [[nodiscard]] bool isOutputLevel(const engine::ParameterDescription& knob);
+
+/// The positions of those knobs in a unit. The ones that change nothing but the level
+/// come before the master of an amp, which also drives its power tubes.
+[[nodiscard]] std::vector<std::size_t> outputLevelsOf(const engine::UnitDescription& unit);
 
 } // namespace valtor::model

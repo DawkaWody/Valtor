@@ -28,6 +28,7 @@ constexpr std::array parameters{
     knob("tone", "Tone", 5.0F),
     // Pushes the amp. At 5, a clean amp with scooped mids would get quieter.
     knob("level", "Level", 7.0F),
+    diodeParameter,
 };
 
 constexpr UnitDescription midPushDescription{
@@ -53,6 +54,8 @@ constexpr double drivePotOhms = 500e3;
 constexpr double inputVoltsAtFullScale = 1.0;
 /// Makes level 5 about as loud as the bypassed signal.
 constexpr double outputLevel = 0.9;
+/// In the order of DiodeKind, measured with a guitar at the default knobs.
+constexpr DiodeSwitch::MakeUpGains diodeMakeUpGains{1.0, 0.3, 3.85};
 
 constexpr float knobRange = 10.0F;
 constexpr double driveTaper = 0.3;
@@ -131,7 +134,8 @@ double MidPushOverdriveUnit::Circuit::process(double input) noexcept {
 MidPushOverdriveUnit::MidPushOverdriveUnit() noexcept
     : driveOhms(driveKnobToOhms(parameters[drive].defaultValue))
     , levelGain(levelKnobToGain(parameters[level].defaultValue))
-    , tonePosition(parameters[tone].defaultValue / knobRange) {}
+    , tonePosition(parameters[tone].defaultValue / knobRange)
+    , diodeSwitch(diodeMakeUpGains) {}
 
 const UnitDescription& MidPushOverdriveUnit::staticDescription() noexcept {
     return midPushDescription;
@@ -152,6 +156,7 @@ void MidPushOverdriveUnit::prepare(const ProcessSpec& spec) {
     driveOhms.prepare(spec.sampleRate);
     levelGain.prepare(spec.sampleRate);
     tonePosition.prepare(spec.sampleRate / controlInterval);
+    diodeSwitch.prepare(spec.sampleRate);
     reset();
 }
 
@@ -159,6 +164,7 @@ void MidPushOverdriveUnit::reset() noexcept {
     driveOhms.reset();
     levelGain.reset();
     tonePosition.reset();
+    diodeSwitch.reset();
     for (auto& channel : channels) {
         for (auto& circuit : channel.circuits) {
             circuit.reset();
@@ -167,6 +173,7 @@ void MidPushOverdriveUnit::reset() noexcept {
     qualityFade.reset();
     for (const auto quality : allQualities) {
         applyTone(quality);
+        applyDiodes(quality);
     }
     samplesUntilControl = 0;
 }
@@ -181,6 +188,8 @@ void MidPushOverdriveUnit::setParameter(int index, float value) noexcept {
         driveOhms.setTarget(driveKnobToOhms(knobValue));
     } else if (index == Parameter::tone) {
         tonePosition.setTarget(knobValue / knobRange);
+    } else if (index == Parameter::diodes) {
+        diodeSwitch.choose(knobValue);
     } else {
         levelGain.setTarget(levelKnobToGain(knobValue));
     }
@@ -192,6 +201,7 @@ void MidPushOverdriveUnit::setQuality(Quality quality) noexcept {
             channel.circuit(quality).reset();
         }
         applyTone(quality);
+        applyDiodes(quality);
     }
 }
 
@@ -212,8 +222,16 @@ void MidPushOverdriveUnit::process(AudioBlock block) noexcept {
         }
         --samplesUntilControl;
 
+        if (diodeSwitch.isMoving()) {
+            diodeSwitch.advance();
+            applyDiodes(playing);
+            if (coming != playing) {
+                applyDiodes(coming);
+            }
+        }
+
         const double feedbackOhms = driveOhms.next();
-        const double gain = levelGain.next();
+        const double gain = levelGain.next() * diodeSwitch.makeUpGain();
         for (int index = 0; index < block.numChannels(); ++index) {
             auto& channel = channels[static_cast<std::size_t>(index)];
             float& audio = block.channel(index)[sample];
@@ -237,6 +255,12 @@ void MidPushOverdriveUnit::applyTone(Quality quality) noexcept {
         circuit.toneFilter.setCoefficients(
             toneCoefficients(circuit.oversampledRate, tonePosition.value())
         );
+    }
+}
+
+void MidPushOverdriveUnit::applyDiodes(Quality quality) noexcept {
+    for (auto& channel : channels) {
+        channel.circuit(quality).clipper.setDiodes(diodeSwitch.pair());
     }
 }
 

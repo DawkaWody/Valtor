@@ -1,9 +1,10 @@
 #pragma once
 
 #include "engine/amp/ColdClipper.h"
-#include "engine/amp/ToneStack.h"
+#include "engine/amp/ToneControls.h"
 #include "engine/amp/TriodeCurve.h"
 #include "engine/amp/TriodeStage.h"
+#include "engine/amp/TubeTypes.h"
 #include "engine/dsp/OnePoleHighPass.h"
 #include "engine/dsp/OnePoleLowPass.h"
 
@@ -12,7 +13,7 @@ namespace valtor::engine {
 /// The tubes of a HighGainPreamp. They never change, so all amps can share them.
 struct HighGainTubes {
     /// Never create them on the audio thread.
-    HighGainTubes();
+    explicit HighGainTubes(PreampTube tube);
 
     TriodeCurve highGain;
     TriodeCurve middle;
@@ -28,15 +29,15 @@ struct HighGainTubes {
 class HighGainPreamp {
 public:
     /// The tubes must outlive the preamp.
-    explicit HighGainPreamp(const HighGainTubes& tubes) noexcept;
+    HighGainPreamp(const HighGainTubes& tubes, ToneStackKind toneStackKind) noexcept;
 
-    /// Call setToneControls afterwards.
+    /// Call setToneKnobs afterwards.
     void prepare(double sampleRate) noexcept;
     void reset() noexcept;
 
-    /// Electrical positions of the three potentiometers, 0 to 1.
-    void setToneControls(double treble, double mid, double bass) noexcept {
-        toneStack.setControls(treble, mid, bass);
+    /// Knob positions from 0 to 1.
+    void setToneKnobs(double treble, double mid, double bass) noexcept {
+        toneStack.setKnobs(treble, mid, bass);
     }
 
     /// Takes volts at the input jack and the electrical position of the gain
@@ -64,7 +65,7 @@ private:
     const ColdClipper* coldClipper;
     OnePoleLowPass clipperTreble;
     TriodeStage lastStage;
-    ToneStack toneStack;
+    ToneControls toneStack;
 };
 
 } // namespace valtor::engine

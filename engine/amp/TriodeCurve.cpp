@@ -8,9 +8,8 @@ namespace valtor::engine {
 
 namespace {
 
-/// Grid voltages covered by the table. The tube is off below, and grid current
-/// keeps the grid from going higher.
-constexpr double minimumGridVolts = -8.0;
+/// The table begins where the tube is off. Grid current keeps the grid from going higher
+/// than this.
 constexpr double maximumGridVolts = 4.0;
 constexpr std::size_t numTablePoints = 2049;
 
@@ -18,12 +17,13 @@ constexpr std::size_t numTablePoints = 2049;
 double loadLineCurrent(const TriodeCircuit& circuit, double gridVolts, double cathodeVolts) {
     const double available = circuit.supplyVolts - cathodeVolts;
     return findRootOfRising(0.0, available / circuit.plateOhms, [&](double current) {
-        return current - triodePlateCurrent(available - current * circuit.plateOhms, gridVolts);
+        return current -
+               triodePlateCurrent(circuit.tube, available - current * circuit.plateOhms, gridVolts);
     });
 }
 
 double findIdleCathodeVolts(const TriodeCircuit& circuit) {
-    return findRootOfRising(0.0, -minimumGridVolts, [&](double volts) {
+    return findRootOfRising(0.0, -circuit.tube.cutoffVolts, [&](double volts) {
         return volts - circuit.cathodeOhms * loadLineCurrent(circuit, -volts, volts);
     });
 }
@@ -32,32 +32,28 @@ double findIdleCathodeVolts(const TriodeCircuit& circuit) {
 /// volt, which is negligible next to the voltage across the tube.
 LookupCurve makeCurrentTable(const TriodeCircuit& circuit) {
     const double cathodeVolts = findIdleCathodeVolts(circuit);
-    return {minimumGridVolts, maximumGridVolts, numTablePoints, [&](double gridVolts) {
+    return {circuit.tube.cutoffVolts, maximumGridVolts, numTablePoints, [&](double gridVolts) {
                 return loadLineCurrent(circuit, gridVolts, cathodeVolts);
             }};
 }
 
 } // namespace
 
-double triodePlateCurrent(double plateVolts, double gridVolts) {
-    constexpr double mu = 100.0;
-    constexpr double exponent = 1.4;
-    constexpr double kg1 = 1060.0;
-    constexpr double kp = 600.0;
-    constexpr double kvb = 300.0;
+double triodePlateCurrent(const TriodeModel& tube, double plateVolts, double gridVolts) {
     if (plateVolts <= 0.0) {
         return 0.0;
     }
-    const double inner = kp * (1.0 / mu + gridVolts / std::sqrt(kvb + plateVolts * plateVolts));
-    const double effectiveVolts = plateVolts / kp * std::log1p(std::exp(inner));
-    return 2.0 * std::pow(effectiveVolts, exponent) / kg1;
+    const double inner =
+        tube.kp * (1.0 / tube.mu + gridVolts / std::sqrt(tube.kvb + plateVolts * plateVolts));
+    const double effectiveVolts = plateVolts / tube.kp * std::log1p(std::exp(inner));
+    return 2.0 * std::pow(effectiveVolts, tube.exponent) / tube.kg1;
 }
 
 TriodeCurve::TriodeCurve(const TriodeCircuit& triodeCircuit)
     : parts(triodeCircuit)
     , current(makeCurrentTable(triodeCircuit))
     // Solved again from the table, so that the stage is perfectly still at idle.
-    , idleCathode(findRootOfRising(0.0, -minimumGridVolts, [&](double volts) {
+    , idleCathode(findRootOfRising(0.0, -parts.tube.cutoffVolts, [&](double volts) {
         return volts - parts.cathodeOhms * current(-volts);
     })) {}
 

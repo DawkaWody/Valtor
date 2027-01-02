@@ -1,17 +1,19 @@
 #pragma once
 
+#include "engine/amp/TubeTypes.h"
 #include "engine/dsp/LookupCurve.h"
 
 namespace valtor::engine {
 
-/// The parts around a triode whose large cathode resistor nearly turns it off.
+/// A triode and the parts around it, whose large cathode resistor nearly turns it off.
 struct ColdClipperCircuit {
     double supplyVolts;
     double plateOhms;
     double cathodeOhms;
+    TriodeModel tube = modelOf(PreampTube::tube12ax7);
 };
 
-/// A 12AX7 stage that amplifies little, but cuts one half of the wave off sharply.
+/// A triode stage that amplifies little, but cuts one half of the wave off sharply.
 /// This gives cascaded high-gain amps their dense, tight distortion.
 ///
 /// The cathode resistor has no capacitor across it, so the cathode follows the grid.

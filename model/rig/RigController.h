@@ -2,6 +2,7 @@
 
 #include "engine/core/RigPlayer.h"
 #include "model/rig/ControlChange.h"
+#include "model/rig/ModulatorSettings.h"
 #include "model/rig/RigState.h"
 
 #include <array>
@@ -17,6 +18,25 @@
 #include <vector>
 
 namespace valtor::model {
+
+/// How modulators move one knob.
+struct KnobModulation {
+    /// The share of its travel, from -1 to 1, for each modulator that moves it.
+    std::array<std::optional<float>, engine::numModulators> amounts{};
+    /// Where the knob is at this moment, from 0 to 1.
+    float position = 0.0F;
+
+    [[nodiscard]] bool isModulated() const;
+};
+
+/// What the interface needs to know about a modulator.
+struct ModulatorInfo {
+    int number = 0; // From 0.
+    engine::ModulatorKind kind = engine::ModulatorKind::lfo;
+    std::vector<float> parameters;
+    /// Where it is at this moment, from -1 to 1.
+    float value = 0.0F;
+};
 
 /// What the interface needs to know about a unit in the rig.
 struct UnitInfo {
@@ -34,6 +54,8 @@ struct UnitInfo {
     /// Why the file is missing.
     engine::FileProblem fileProblem = engine::FileProblem::none;
     engine::CapturedGear capturedGear = engine::CapturedGear::unknown;
+    /// One for each knob, moved or not.
+    std::vector<KnobModulation> modulation{};
 };
 
 /// Edits the rig. Safe to call from any thread except the audio thread.
@@ -51,6 +73,10 @@ public:
     /// Adds a unit before the given place. Returns nothing if the unit id or the
     /// place is unknown.
     std::optional<InstanceId> addUnit(std::string_view unitId, const engine::Place& place);
+
+    /// Like the other addUnit, but the unit starts with saved settings. Scenes that are
+    /// missing there get those of the first.
+    std::optional<InstanceId> addUnit(const UnitState& state, const engine::Place& place);
 
     /// Removes a unit. Removing the mix of a path removes the path with its
     /// units, and the other path becomes part of the series.
@@ -77,6 +103,20 @@ public:
     /// automation slot. Returns nothing if all are taken.
     std::optional<int> assignAutomation(InstanceId id, int index);
     void clearAutomation(InstanceId id, int index);
+
+    /// Adds a modulator that moves nothing yet, and returns its number. Returns
+    /// nothing if the rig has as many as it can. Modulators belong to all scenes.
+    std::optional<int> addModulator(engine::ModulatorKind kind);
+
+    /// The knobs that it moved go back to where they were set.
+    void removeModulator(int modulator);
+    void setModulatorParameter(int modulator, int index, float value);
+    [[nodiscard]] std::vector<ModulatorInfo> modulators() const;
+
+    /// Lets a modulator move a knob by up to this share of its travel, from -1 to 1.
+    /// Returns false if that isn't a knob, or the modulator moves too many already.
+    bool setModulation(InstanceId id, int index, int modulator, float amount);
+    void clearModulation(InstanceId id, int index, int modulator);
 
     /// The names of the scenes and which one plays.
     [[nodiscard]] SceneList scenes() const;
@@ -135,7 +175,10 @@ private:
         bool isPathMix = false;
     };
 
-    [[nodiscard]] static UnitInfo infoFor(const Entry& entry);
+    [[nodiscard]] static UnitInfo
+    infoFor(const Entry& entry, const engine::ModulatorValues& modulatorValues);
+    [[nodiscard]] static std::vector<KnobModulation>
+    modulationOf(const engine::UnitSlot& slot, const engine::ModulatorValues& values);
     /// Whether a unit has this knob or switch.
     [[nodiscard]] static bool isControl(const Entry* entry, int index);
 
@@ -158,6 +201,9 @@ private:
     engine::Routing<Entry> entries;
     /// Restoring another rig makes a new one, so the old rig fades out unchanged.
     std::shared_ptr<engine::SceneSelection> selection = std::make_shared<engine::SceneSelection>();
+    /// Made anew for another rig for the same reason.
+    std::shared_ptr<engine::ModulatorBank> modulatorBank =
+        std::make_shared<engine::ModulatorBank>();
     /// Which scenes are in use is known by the selection alone.
     std::array<std::string, engine::numScenes> sceneNames;
     std::optional<engine::ProcessSpec> currentSpec;

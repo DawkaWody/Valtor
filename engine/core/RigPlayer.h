@@ -29,7 +29,8 @@ public:
     void setChain(
         SlotRouting slots,
         const ProcessSpec& spec,
-        std::shared_ptr<SceneSelection> sceneSelection = nullptr
+        std::shared_ptr<SceneSelection> sceneSelection = nullptr,
+        std::shared_ptr<ModulatorBank> modulators = nullptr
     );
 
     /// Audio thread. Reads mono sound from the first channel and fills them all.
@@ -46,6 +47,10 @@ public:
     /// Audio thread. Chooses the quality of every unit, now and in later chains.
     /// Units change over without a click, and the delay stays the same.
     void setQuality(Quality newQuality) noexcept { quality = newQuality; }
+
+    /// Audio thread. Tells modulators the tempo, and the place in the song at the
+    /// first sample of the next block.
+    void setSongTime(const SongTime& time) noexcept { songTime = time; }
 
     /// Total delay of the latest chain.
     [[nodiscard]] int latencySamples() const noexcept;
@@ -69,6 +74,7 @@ private:
     std::array<float, numAutomationSlots> automation;
     int lastScene = -1;                // The same, and negative means nothing was sent yet.
     Quality quality = Quality::normal; // Also used only by the audio thread.
+    SongTime songTime;                 // The same.
 };
 
 } // namespace valtor::engine

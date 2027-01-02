@@ -17,6 +17,8 @@ constexpr int levelsWidth = 110;
 constexpr int scenesHeight = 28;
 constexpr int chainHeight = 110;
 constexpr int tunerWidth = 360;
+constexpr int modulatorsButtonWidth = 92;
+constexpr int modulatorsButtonHeight = 26;
 constexpr int updatesPerSecond = 30;
 
 } // namespace
@@ -36,6 +38,7 @@ MainView::MainView(
     , tuner(sources.tuner)
     , chain(editing.rig)
     , unitEditor(editing.rig, editing.automation)
+    , modulators(editing.rig)
     , browser(editing.rig, editing.libraryFolder)
     , variations(editing.rig, editing.audition) {
     chain.onSelectionChanged = [this] {
@@ -54,6 +57,15 @@ MainView::MainView(
         chain.addUnit(unitId);
         setBrowserOpen(false);
     };
+    browser.onAmpChosen = [this](const model::UnitState& amp) {
+        chain.addUnit(amp);
+        setBrowserOpen(false);
+    };
+    browser.onAmpSavingCancelled = [this] { setBrowserOpen(false); };
+    unitEditor.onSaveRequested = [this](const model::UnitInfo& unit) {
+        setBrowserOpen(true);
+        browser.saveAmp(unit);
+    };
     browser.onPresetLoaded = [this] { recordEdit(); };
     browseButton.setButtonText(TRANS("Browse"));
     browseButton.onClick = [this] {
@@ -69,6 +81,10 @@ MainView::MainView(
         };
     variations.onKept = [this] { recordEdit(); };
     variations.onCloseRequested = [this] { setVariationsOpen(false); };
+    modulators.onEdited = [this] { recordEdit(); };
+    modulatorsButton.setButtonText(TRANS("Modulators"));
+    modulatorsButton.setTooltip(TRANS("Let something move the knobs while you play"));
+    modulatorsButton.onClick = [this] { setModulatorsOpen(!modulators.isVisible()); };
     scenes.onSelected = [this](int scene) { selectScene(scene); };
     scenes.onCopied = [this](int scene) {
         audition.stop(); // Copies only what belongs to the rig.
@@ -98,6 +114,8 @@ MainView::MainView(
     addAndMakeVisible(input);
     addAndMakeVisible(output);
     addAndMakeVisible(tuner);
+    addAndMakeVisible(modulatorsButton); // In the corner of the tuner, so it comes later.
+    addChildComponent(modulators);
     addAndMakeVisible(scenes);
     addAndMakeVisible(chain);
     addAndMakeVisible(unitEditor);
@@ -183,6 +201,10 @@ void MainView::setBrowserOpen(bool shouldBeOpen) {
     showAtBottom(shouldBeOpen ? static_cast<juce::Component&>(browser) : unitEditor);
 }
 
+void MainView::setModulatorsOpen(bool shouldBeOpen) {
+    showAtBottom(shouldBeOpen ? static_cast<juce::Component&>(modulators) : unitEditor);
+}
+
 void MainView::setVariationsOpen(bool shouldBeOpen) {
     showAtBottom(shouldBeOpen ? static_cast<juce::Component&>(variations) : unitEditor);
 }
@@ -192,10 +214,19 @@ void MainView::showAtBottom(const juce::Component& shown) {
         variations.close();
     }
     unitEditor.setVisible(&shown == &unitEditor);
+    modulators.setVisible(&shown == &modulators);
     browser.setVisible(&shown == &browser);
     variations.setVisible(&shown == &variations);
+    modulatorsButton.setToggleState(modulators.isVisible(), juce::dontSendNotification);
     browseButton.setToggleState(browser.isVisible(), juce::dontSendNotification);
     variationsButton.setToggleState(variations.isVisible(), juce::dontSendNotification);
+    updateShownPanel();
+}
+
+void MainView::updateShownPanel() {
+    if (modulators.isVisible()) {
+        modulators.update();
+    }
     if (variations.isVisible()) {
         variations.update();
     }
@@ -237,9 +268,7 @@ void MainView::timerCallback() {
     output.updateMeter();
     chain.updateTiles();
     updateSelectedUnit();
-    if (variations.isVisible()) {
-        variations.update();
-    }
+    updateShownPanel();
 }
 
 void MainView::paint(juce::Graphics& graphics) {
@@ -264,6 +293,9 @@ void MainView::resized() {
     tuner.setBounds(levels.withSizeKeepingCentre(
         juce::jmin(tunerWidth, levels.getWidth() - 2 * margin), levelsHeight
     ));
+    modulatorsButton.setBounds(
+        levels.removeFromTop(modulatorsButtonHeight).removeFromRight(modulatorsButtonWidth)
+    );
     area.removeFromTop(margin);
     scenes.setBounds(area.removeFromTop(scenesHeight));
     area.removeFromTop(margin);
@@ -272,6 +304,7 @@ void MainView::resized() {
     unitEditor.setBounds(area);
     browser.setBounds(area);
     variations.setBounds(area);
+    modulators.setBounds(area);
 }
 
 } // namespace valtor::ui

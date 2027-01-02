@@ -41,7 +41,7 @@ TEST_CASE("RigState clamps values that are out of range", "[model][rig]") {
 
 TEST_CASE("RigState rejects unusable data", "[model][rig]") {
     const auto* text = GENERATE(
-        "", "not json", "[]", "{}", R"({"formatVersion": 4})", R"({"formatVersion": "1"})"
+        "", "not json", "[]", "{}", R"({"formatVersion": 5})", R"({"formatVersion": "1"})"
     );
     CAPTURE(text);
 

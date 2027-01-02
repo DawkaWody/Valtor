@@ -1,14 +1,19 @@
+#include "model/library/AmpLibrary.h"
+#include "plugin/UserDataFolder.h"
 #include "plugin/ValtorProcessor.h"
 #include "ui/MainView.h"
+#include "ui/units/ParameterEdits.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 #include <chrono>
+#include <functional>
 #include <memory>
 #include <stdexcept>
 #include <thread>
 #include <tuple>
+#include <vector>
 
 using valtor::plugin::ValtorProcessor;
 using namespace valtor;
@@ -79,6 +84,13 @@ struct OpenVariations {
     std::unique_ptr<juce::AudioProcessorEditor> editor;
 };
 
+/// The same rig and what moves its knobs, but no more.
+model::RigSnapshot withoutModulators(model::RigSnapshot rig) {
+    rig.modulators = {};
+    forEachUnit(rig, [](model::SnapshotUnit& unit) { unit.state.modulation.clear(); });
+    return rig;
+}
+
 const juce::KeyPress undoKey{'z', juce::ModifierKeys::commandModifier, 0};
 
 void saveForReview(juce::Component& component, const juce::String& name) {
@@ -107,6 +119,117 @@ TEST_CASE(
 
     CHECK(open.heardUnits() != original);
     CHECK(open.savedUnits() == original);
+}
+
+TEST_CASE(
+    "A project saved while listening to a variation keeps the modulators",
+    "[app][variations][modulators][slow]"
+) {
+    OpenVariations open;
+    auto& rig = open.processor.rigController();
+    const auto lfo = rig.addModulator(engine::ModulatorKind::lfo);
+    REQUIRE(lfo.has_value());
+    REQUIRE(rig.setModulation(rig.units()[2].instanceId, 0, *lfo, 0.25F));
+    const auto original = rig.state();
+    open.suggest();
+
+    open.panel().listenTo(0);
+
+    CHECK(open.savedUnits() == original);
+    CHECK(open.heardUnits().modulators == original.modulators);
+    CHECK(open.heardUnits() != original);
+}
+
+TEST_CASE(
+    "Editing modulators while listening first brings back the original",
+    "[app][variations][modulators][slow]"
+) {
+    OpenVariations open;
+    auto& rig = open.processor.rigController();
+    auto& modulators = open.view().modulatorPanel();
+    const auto lfo = rig.addModulator(engine::ModulatorKind::lfo);
+    REQUIRE(lfo.has_value());
+    const auto amp = rig.units()[2];
+    REQUIRE(rig.setModulation(amp.instanceId, 1, *lfo, 0.25F));
+    open.processor.rigHistory().record(rig.snapshot());
+    modulators.update();
+    const ui::ParameterEdits knobMenu{rig, nullptr, amp, [&open] {
+                                          open.view().modulatorPanel().onEdited();
+                                      }};
+    const auto before = open.rig();
+    open.suggest();
+
+    const std::vector<std::function<void()>> edits{
+        [&] { modulators.add(engine::ModulatorKind::envelopeFollower); },
+        [&] { modulators.removeSelected(); },
+        [&] {
+            rig.setModulatorParameter(*lfo, 0, 1.0F);
+            modulators.controls()->onEdited();
+        },
+        [&] {
+            rig.clearModulation(amp.instanceId, 1, *lfo);
+            modulators.targets()->onEdited();
+        },
+        [&] { knobMenu.toggleModulation(0, *lfo); },
+        [&] { knobMenu.addModulator(0, engine::ModulatorKind::stepSequencer); },
+    };
+    for (std::size_t i = 0; i < edits.size(); ++i) {
+        CAPTURE(i);
+        open.panel().listenTo(0);
+        REQUIRE(withoutModulators(open.rig()) != withoutModulators(before));
+
+        edits[i]();
+
+        CHECK_FALSE(open.processor.variationAudition().scene().has_value());
+        CHECK(open.rig() != before);
+        CHECK(withoutModulators(open.rig()) == withoutModulators(before));
+        CHECK(open.view().keyPressed(undoKey));
+        CHECK(open.rig() == before);
+        modulators.update();
+    }
+}
+
+TEST_CASE(
+    "Adding a saved amp while listening first brings back the original", "[app][variations][slow]"
+) {
+    OpenVariations open;
+    const auto original = open.rig();
+    open.suggest();
+    open.panel().listenTo(0);
+    REQUIRE(open.rig() != original);
+
+    open.view().browserView().onAmpChosen(
+        {.unitId = "amp.custom", .parameters = {{"gain", 8.0F}}, .file = {}}
+    );
+
+    CHECK_FALSE(open.panel().isVisible());
+    CHECK(open.rig().start.size() == original.start.size() + 1);
+    CHECK(open.view().keyPressed(undoKey));
+    CHECK(open.rig() == original);
+}
+
+TEST_CASE("An amp saved after listening has its own settings", "[app][variations][slow]") {
+    OpenVariations open;
+    const auto original = open.rig();
+    open.suggest();
+    open.panel().listenTo(0);
+    auto& browser = open.view().browserView();
+
+    open.view().setBrowserOpen(true); // As the save button does.
+    browser.saveAmp(open.processor.rigController().units()[2]);
+    browser.saveAmpPanel().setAmpName("Not varied");
+    browser.saveAmpPanel().save();
+
+    const model::AmpLibrary library{plugin::userDataFolder() / "amps"};
+    const auto amps = library.amps();
+    const auto saved = std::ranges::find(amps, "Not varied", [](const model::AmpEntry& entry) {
+        return entry.amp.name;
+    });
+    REQUIRE(saved != amps.end());
+    CHECK(unitStateOf(saved->amp).parameters == original.start[2].state.parameters);
+    CHECK(open.rig() == original);
+    CHECK_FALSE(open.processor.rigHistory().canUndo());
+    CHECK(library.remove(*saved));
 }
 
 TEST_CASE("Keeping a variation is one undo step and listening is none", "[app][variations][slow]") {

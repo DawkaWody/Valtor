@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/dsp/DiodePair.h"
 #include "engine/dsp/OnePoleHighPass.h"
 
 namespace valtor::engine {
@@ -14,7 +15,7 @@ struct FeedbackClipperParts {
     double feedbackFarads;
 };
 
-/// Non-inverting op-amp stage with two opposed 1N4148 diodes across its feedback
+/// Non-inverting op-amp stage with two opposed diodes across its feedback
 /// resistor, for one channel. It adds the clipped sound to the unclipped input,
 /// which keeps the attack of each note.
 ///
@@ -32,11 +33,15 @@ public:
     /// The feedback resistor, which is the drive knob. Safe to move while playing.
     void setFeedbackOhms(double ohms) noexcept { feedbackConductance = 1.0 / ohms; }
 
+    /// Silicon diodes at first. Safe to change gradually while playing.
+    void setDiodes(const DiodePair& newDiodes) noexcept { diodes = newDiodes; }
+
     /// Takes and returns volts.
     [[nodiscard]] double process(double inputVolts) noexcept;
 
 private:
     FeedbackClipperParts parts;
+    DiodePair diodes = diodePair(DiodeKind::silicon);
     double feedbackConductance = 1.0;
     /// The feedback capacitor behaves like this conductance for one time step.
     double capacitorConductance = 0.0;
@@ -45,9 +50,14 @@ private:
     double previousDiodeVolts = 0.0;
 };
 
-/// Voltage across two opposed 1N4148 diodes with a resistor of the given
+/// Voltage across two opposed diodes with a resistor of the given
 /// conductance beside them, when the given current flows through all three. A
 /// guess near the answer, such as the previous one, saves time.
-[[nodiscard]] double diodePairVolts(double amperes, double conductance, double guessVolts) noexcept;
+[[nodiscard]] double diodePairVolts(
+    double amperes,
+    double conductance,
+    double guessVolts,
+    const DiodePair& diodes = diodePair(DiodeKind::silicon)
+) noexcept;
 
 } // namespace valtor::engine
