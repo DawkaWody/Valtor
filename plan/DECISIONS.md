@@ -136,6 +136,11 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 | 91 | The cabinet stays a unit of its own, also with the amp builder | A cabinet inside each built amp | Cabinets, captures and impulse responses combine freely. A saved amp doesn't bring its cabinet |
 | 92 | Modulators move knobs around the position they were set to, and are saved with the rig | Modulators that own the knob | Turning a knob by hand still works, and removing a modulator leaves the sound as it was set |
 | 93 | The graph view comes after the other parts of M5 | All at once | It changes the shape that the other parts build on |
+| 94 | The amp builder is one unit, `amp.custom`, with a choice of clean, crunch and high-gain preamps | A separate builder screen | It works in rigs, scenes and presets like any other amp |
+| 95 | A swapped part is heard after about 0.17 seconds | Switching at once | The new circuit settles before it fades in, so nothing clicks. Meanwhile the amp takes twice the processor time |
+| 96 | Swapping parts keeps the level roughly the same, and small power tubes lose less power than real ones | True levels | Parts can be compared by their sound. Real tubes of low gain would be over 20 dB quieter |
+| 97 | A saved amp is a small file with the unit and its values in the scene that was playing. It leaves out the cabinet and the other scenes | Saving amps as presets | It can be added to any rig like a unit |
+| 98 | Diodes are an ordinary choice in the overdrive and the distortion, and change within 20 ms | A pedal for each diode | Same circuit, so one unit is enough |
 
 ## Risks
 
