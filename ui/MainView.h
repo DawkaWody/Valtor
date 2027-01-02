@@ -11,6 +11,7 @@
 #include "ui/components/TunerView.h"
 #include "ui/scenes/SceneBar.h"
 #include "ui/units/UnitEditor.h"
+#include "ui/variations/VariationsPanel.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -24,6 +25,7 @@ namespace valtor::ui {
 struct EditingServices {
     model::RigController& rig;
     model::RigHistory& history;
+    model::VariationAudition& audition;
     /// Nothing outside a DAW.
     AutomationHost* automation;
     model::QualitySetting& quality;
@@ -39,7 +41,7 @@ struct SoundSources {
 };
 
 /// The main screen: levels and tuner at the top, the scenes and the chain below,
-/// and the selected unit or the browser large at the bottom.
+/// and the selected unit, the browser or the variations large at the bottom.
 class MainView final : public juce::Component, private juce::Timer {
 public:
     MainView(
@@ -58,9 +60,14 @@ public:
     /// Shows the browser in place of the selected unit.
     void setBrowserOpen(bool shouldBeOpen);
 
+    /// Shows the variations in place of the selected unit.
+    void setVariationsOpen(bool shouldBeOpen);
+
     void selectUnit(model::InstanceId id) { chain.showUnit(id); }
 
     [[nodiscard]] BrowserView& browserView() { return browser; }
+
+    [[nodiscard]] VariationsPanel& variationsPanel() { return variations; }
 
     [[nodiscard]] SceneBar& sceneBar() { return scenes; }
 
@@ -78,16 +85,22 @@ private:
     void recordEdit();
     void selectScene(int scene);
     void updateScenes();
+    void undo();
+    void redo();
+    /// Shows one of the components that share the bottom.
+    void showAtBottom(const juce::Component& shown);
     void goTo(const std::optional<model::RigSnapshot>& snapshot);
     void updateHistoryButtons();
 
     model::RigController& rig;
     model::RigHistory& history;
+    model::VariationAudition& audition;
     int shownRevision;
     bool isRefreshing = false;
     juce::TextButton undoButton;
     juce::TextButton redoButton;
     QualityControl quality;
+    juce::TextButton variationsButton;
     juce::TextButton browseButton;
     LevelControl input;
     LevelControl output;
@@ -96,6 +109,7 @@ private:
     ChainStrip chain;
     UnitEditor unitEditor;
     BrowserView browser;
+    VariationsPanel variations;
     juce::TooltipWindow tooltips{this};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainView)

@@ -50,13 +50,15 @@ Valtor/
 │   ├── library/            Presets, tags, search, bundles
 │   ├── session/            Takes, notes, tempo
 │   ├── settings/           Choices that belong to the computer
-│   └── history/            Undo and redo
+│   ├── history/            Undo and redo
+│   └── variations/         Suggested changes to a rig, and listening to them
 ├── ui/
 │   ├── theme/              Colours and look
 │   ├── components/         Knobs, switches, meters
 │   ├── chain/              Strip and focus view
 │   ├── graph/              Cable view
 │   ├── units/              Unit editors
+│   ├── variations/         Limits, buttons and the thread that makes variations
 │   └── browser/
 ├── plugin/
 ├── standalone/
@@ -127,11 +129,19 @@ Input > calibration > tuner tap > rig graph > master > output
 | Interface | Drawing and editing |
 | Loader | Builds graphs, reads captures and IRs |
 | Disk | Writes recordings, reads backing tracks |
+| Variations | Plays a riff through a copy of the rig, only after a click on Suggest |
 | Trainer | Separate process |
 
 An edit follows this path: the interface changes the rig, the loader prepares a new graph, and the audio thread switches to it with a short crossfade. Simple knob moves go straight to the audio thread through a lock-free queue.
 
 All scenes of a rig share its units, and every unit holds its knobs and switch for each scene. Switching only changes one number that the units read, so it needs no new graph and has no gap. An amp used in one scene only still has to be loaded, but costs no processor time while it is off.
+
+### Variations
+
+- `makeVariations()` draws a few changes from a seed, plays a short artificial guitar riff through a copy of the rig, matches the level with the level knobs that the rig has, and drops what is silent, too loud or hardly different.
+- It knows units only by their descriptions. `roleOf()` reads the words of a knob's id, for example `level`, `pan` or `feedback`. A new knob that shouldn't move freely needs an id with such a word, or a new word there.
+- While the user listens to a variation, the rig really is changed, and `VariationAudition` remembers the difference. Everything that saves the rig asks it for the original. Only takes and exports with the current rig store what is heard.
+- Any other edit, another scene, undo, closing the panel or closing the editor brings the original back first. Code that edits the rig outside `MainView` must call `VariationAudition::stop()` before it records an undo step.
 
 ## 7. Plugin automation
 

@@ -239,6 +239,7 @@ void PracticePanel::tapTempo() {
 }
 
 void PracticePanel::setDelays(model::EchoLength length) {
+    services.audition.stop(); // Otherwise a variation would get into the undo history.
     const int numDelays = model::setDelaysToTempo(services.rig, tempo.getValue(), length);
     if (numDelays > 0) {
         services.history.record(services.rig.snapshot());

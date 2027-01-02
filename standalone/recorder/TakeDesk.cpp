@@ -158,7 +158,7 @@ void TakeDesk::toggleRecording() {
 
 void TakeDesk::beginTake() {
     juce::MemoryBlock rig;
-    processor.getStateInformation(rig);
+    processor.getHeardState(rig);
     const auto take = shelf.beginTake(rig.toString().toStdString());
     if (!take) {
         takeRecorder.provideFiles(std::nullopt);
@@ -277,7 +277,7 @@ void TakeDesk::exportTake(
         .rig = {},
     };
     if (withCurrentRig) {
-        processor.getStateInformation(job.rig);
+        processor.getHeardState(job.rig);
     }
     exporter.start(job);
     tell(TRANS("Exporting..."));

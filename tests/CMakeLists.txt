@@ -174,6 +174,7 @@ valtor_add_strict_sources(valtor_app_tests
     app/TrackReaderTests.cpp
     app/TunerViewTests.cpp
     app/UnitEditorTests.cpp
+    app/VariationsPanelTests.cpp
     app/ValtorEditorTests.cpp
     app/ValtorProcessorTests.cpp)
 # Sends failed JUCE assertions to the logger in app/Main.cpp, in release builds too.

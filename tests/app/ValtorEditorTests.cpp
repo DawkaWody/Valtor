@@ -130,6 +130,7 @@ TEST_CASE("MainView shows the export quality in a DAW", "[app][editor]") {
         {
             .rig = processor.rigController(),
             .history = processor.rigHistory(),
+            .audition = processor.variationAudition(),
             .automation = &host,
             .quality = quality,
             .libraryFolder = folder.path(),
