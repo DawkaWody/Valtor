@@ -132,6 +132,10 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 | 87 | At normal speed and pitch, a backing track bypasses the library | Always use it | The track stays exactly as it was recorded |
 | 88 | A session stores where its backing track is, not a copy. Paths inside the session's folder are relative | Copying the track | Saves space, but a moved track has to be opened again |
 | 89 | Sessions remember the loop, speed, pitch and volume of the track, but not the position. Choosing a track in a new session creates its folder | Also storing the position | Practice usually starts at the beginning or the loop |
+| 90 | Amp parts are ordinary choices and knobs of a unit | A separate kind of data for amps | Scenes, undo, presets and automation work with them at once. The amps keep their approved sound until a part is changed |
+| 91 | The cabinet stays a unit of its own, also with the amp builder | A cabinet inside each built amp | Cabinets, captures and impulse responses combine freely. A saved amp doesn't bring its cabinet |
+| 92 | Modulators move knobs around the position they were set to, and are saved with the rig | Modulators that own the knob | Turning a knob by hand still works, and removing a modulator leaves the sound as it was set |
+| 93 | The graph view comes after the other parts of M5 | All at once | It changes the shape that the other parts build on |
 
 ## Risks
 
