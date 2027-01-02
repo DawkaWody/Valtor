@@ -23,6 +23,7 @@ valtor_add_strict_sources(ValtorApp
     practice/LoopMemory.cpp
     practice/Looper.cpp
     practice/Metronome.cpp
+    practice/MetronomePlayHead.cpp
     practice/NoteDetector.cpp
     practice/PracticePanel.cpp
     practice/RecentAudio.cpp

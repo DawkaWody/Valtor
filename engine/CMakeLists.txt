@@ -34,6 +34,10 @@ valtor_add_library(valtor_engine
     dsp/RateConverter.cpp
     dsp/SmoothedValue.cpp
     dsp/TransistorPairFuzz.cpp
+    modulators/EnvelopeFollower.cpp
+    modulators/ModulatorBank.cpp
+    modulators/ModulatorDescription.cpp
+    modulators/ModulatorShapes.cpp
     neural/CaptureFile.cpp
     neural/CapturePlayer.cpp
     neural/NetworkShape.cpp

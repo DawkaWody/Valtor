@@ -136,10 +136,25 @@ void ValtorProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
     // Some hosts say that they are exporting only now, on the audio thread. That is
     // safe, because no quality has another delay or needs anything to be built.
     signalPath.rig().setQuality(quality->current(isNonRealtime()));
+    signalPath.rig().setSongTime(songTime());
     const engine::AudioBlock block{
         buffer.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples()
     };
     signalPath.process(block, getTotalNumInputChannels());
+}
+
+engine::SongTime ValtorProcessor::songTime() const {
+    engine::SongTime time;
+    const auto* host = getPlayHead();
+    const auto position = host != nullptr ? host->getPosition() : juce::nullopt;
+    if (!position) {
+        return time;
+    }
+    time.beatsPerMinute = position->getBpm().orFallback(time.beatsPerMinute);
+    if (const auto beat = position->getPpqPosition(); beat && position->getIsPlaying()) {
+        time.beat = *beat;
+    }
+    return time;
 }
 
 void ValtorProcessor::applyParameters() noexcept {

@@ -8,7 +8,8 @@
 /// Moves settings between running units and their saved form.
 namespace valtor::model {
 
-/// The settings of a unit as they are now in all scenes in use, without its file.
+/// The settings of a unit as they are now in all scenes in use, and how modulators
+/// move its knobs, without its file.
 [[nodiscard]] UnitState settingsOf(const engine::UnitSlot& slot, const SceneList& scenes);
 
 /// Sets the switch and knobs of every scene, without regard to automation. Values are clamped and

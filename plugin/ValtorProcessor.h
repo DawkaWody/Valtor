@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/core/SignalPath.h"
+#include "engine/modulators/SongTime.h"
 #include "model/history/RigHistory.h"
 #include "model/rig/RigController.h"
 #include "model/rig/RigState.h"
@@ -85,6 +86,8 @@ public:
 
 private:
     void applyParameters() noexcept;
+    /// The tempo and position of the DAW, as far as it tells them.
+    [[nodiscard]] engine::SongTime songTime() const;
     [[nodiscard]] model::RigState currentState() const;
     void restore(const model::RigState& state);
     [[nodiscard]] HostAutomation::Slots automationSlots() const;

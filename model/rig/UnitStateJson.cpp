@@ -23,10 +23,13 @@ constexpr auto laterScenesKey = "laterScenes";
 constexpr auto scenesKey = "scenes";
 constexpr auto sceneNameKey = "name";
 constexpr auto selectedSceneKey = "selectedScene";
+constexpr auto modulatorsKey = "modulators";
+constexpr auto modulatorKindKey = "type";
+constexpr auto modulationKey = "modulation";
 
-/// Scenes are numbered from 1 in files, as the user sees them.
-std::string numberOf(int scene) {
-    return std::to_string(scene + 1);
+/// Scenes and modulators are numbered from 1 in files, as the user sees them.
+std::string numberOf(int position) {
+    return std::to_string(position + 1);
 }
 
 Json toJsonObject(const UnitState& unit) {
@@ -41,6 +44,11 @@ Json toJsonObject(const UnitState& unit) {
     if (!unit.automation.empty()) {
         json[automationKey] = unit.automation;
     }
+    for (const auto& [id, amounts] : unit.modulation) {
+        for (const auto& [modulator, amount] : amounts) {
+            json[modulationKey][id][numberOf(modulator)] = amount;
+        }
+    }
     for (const auto& [scene, settings] : unit.laterScenes) {
         json[laterScenesKey][numberOf(scene)] = {
             {bypassedKey, settings.isBypassed}, {parametersKey, settings.parameters}
@@ -49,21 +57,48 @@ Json toJsonObject(const UnitState& unit) {
     return json;
 }
 
+std::map<std::string, float, std::less<>> readParameters(const Json& json) {
+    std::map<std::string, float, std::less<>> values;
+    const auto parameters = json.find(parametersKey);
+    if (parameters == json.end() || !parameters->is_object()) {
+        return values;
+    }
+    for (const auto& [id, value] : parameters->items()) {
+        if (value.is_number()) {
+            values[id] = value.get<float>();
+        }
+    }
+    return values;
+}
+
 SceneSettings readSettings(const Json& json) {
     SceneSettings settings;
     if (const auto bypassed = json.find(bypassedKey);
         bypassed != json.end() && bypassed->is_boolean()) {
         settings.isBypassed = bypassed->get<bool>();
     }
-    if (const auto parameters = json.find(parametersKey);
-        parameters != json.end() && parameters->is_object()) {
-        for (const auto& [id, value] : parameters->items()) {
-            if (value.is_number()) {
-                settings.parameters[id] = value.get<float>();
+    settings.parameters = readParameters(json);
+    return settings;
+}
+
+std::map<std::string, std::map<int, float>, std::less<>> readModulation(const Json& json) {
+    std::map<std::string, std::map<int, float>, std::less<>> modulation;
+    const auto knobs = json.find(modulationKey);
+    if (knobs == json.end() || !knobs->is_object()) {
+        return modulation;
+    }
+    for (const auto& [id, amounts] : knobs->items()) {
+        if (!amounts.is_object()) {
+            continue;
+        }
+        for (int modulator = 0; modulator < engine::numModulators; ++modulator) {
+            const auto amount = amounts.find(numberOf(modulator));
+            if (amount != amounts.end() && amount->is_number()) {
+                modulation[id][modulator] = amount->get<float>();
             }
         }
     }
-    return settings;
+    return modulation;
 }
 
 std::map<int, SceneSettings> readLaterScenes(const Json& json) {
@@ -104,6 +139,7 @@ std::optional<UnitState> readUnit(const Json& json) {
             }
         }
     }
+    unit.modulation = readModulation(json);
     if (const auto scenes = json.find(laterScenesKey); scenes != json.end()) {
         unit.laterScenes = readLaterScenes(*scenes);
     }
@@ -187,6 +223,39 @@ SceneList readScenes(const Json& json) {
     return scenes;
 }
 
+Json toJsonObject(const ModulatorList& modulators) {
+    Json json = Json::object();
+    for (int number = 0; number < engine::numModulators; ++number) {
+        if (const auto& modulator = modulators[static_cast<std::size_t>(number)]) {
+            json[numberOf(number)] = {
+                {modulatorKindKey, modulator->kindId}, {parametersKey, modulator->parameters}
+            };
+        }
+    }
+    return json;
+}
+
+ModulatorList readModulators(const Json& json) {
+    ModulatorList modulators;
+    const auto list = json.find(modulatorsKey);
+    if (list == json.end() || !list->is_object()) {
+        return modulators;
+    }
+    for (int number = 0; number < engine::numModulators; ++number) {
+        const auto entry = list->find(numberOf(number));
+        if (entry == list->end() || !entry->is_object()) {
+            continue;
+        }
+        const auto kind = entry->find(modulatorKindKey);
+        if (kind != entry->end() && kind->is_string()) {
+            modulators[static_cast<std::size_t>(number)] = {
+                .kindId = kind->get<std::string>(), .parameters = readParameters(*entry)
+            };
+        }
+    }
+    return modulators;
+}
+
 } // namespace
 
 void writeUnits(Json& json, const RigUnits& units) {
@@ -204,12 +273,14 @@ void writeUnits(Json& json, const RigUnits& units) {
     json[splitsKey] = std::move(splits);
     json[scenesKey] = toJsonObject(units.scenes);
     json[selectedSceneKey] = units.scenes.selected + 1;
+    json[modulatorsKey] = toJsonObject(units.modulators);
 }
 
 RigUnits readUnits(const Json& json) {
     RigUnits units;
     units.start = readSeries(json, unitsKey);
     units.scenes = readScenes(json);
+    units.modulators = readModulators(json);
     const auto splits = json.find(splitsKey);
     if (splits == json.end() || !splits->is_array()) {
         return units;

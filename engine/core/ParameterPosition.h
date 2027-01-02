@@ -28,4 +28,13 @@ positionOfValue(const ParameterDescription& parameter, float value) noexcept {
                : (safe - parameter.minimum) / (parameter.maximum - parameter.minimum);
 }
 
+/// The value of a knob that is moved by a share of its travel, from -1 to 1, as far
+/// as its range allows. Without a movement the value stays exactly the same.
+[[nodiscard]] inline float
+movedValue(const ParameterDescription& parameter, float value, float movement) noexcept {
+    return movement == 0.0F
+               ? value
+               : valueAtPosition(parameter, positionOfValue(parameter, value) + movement);
+}
+
 } // namespace valtor::engine

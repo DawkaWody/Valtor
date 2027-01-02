@@ -26,9 +26,14 @@ void RigPlayer::prepare(double sampleRate) {
 }
 
 void RigPlayer::setChain(
-    SlotRouting slots, const ProcessSpec& spec, std::shared_ptr<SceneSelection> sceneSelection
+    SlotRouting slots,
+    const ProcessSpec& spec,
+    std::shared_ptr<SceneSelection> sceneSelection,
+    std::shared_ptr<ModulatorBank> modulators
 ) {
-    auto next = std::make_unique<RigChain>(std::move(slots), spec, std::move(sceneSelection));
+    auto next = std::make_unique<RigChain>(
+        std::move(slots), spec, std::move(sceneSelection), std::move(modulators)
+    );
     latency.store(next->latencySamples(), std::memory_order_relaxed);
     // A chain that was still waiting was never played, so it is ours to delete.
     delete pending.exchange(next.release(), std::memory_order_acq_rel);
@@ -61,7 +66,8 @@ void RigPlayer::process(AudioBlock block) noexcept {
     fade.setTarget(canSwitch ? 0.0F : 1.0F);
 
     active->setQuality(quality);
-    active->process(block);
+    active->process(block, songTime);
+    songTime.beat.reset(); // It was the place of this block only.
     applyFade(block);
 
     if (canSwitch && !fade.isRamping()) {

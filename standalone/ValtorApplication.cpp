@@ -5,6 +5,7 @@
 #include "standalone/audio/AudioSession.h"
 #include "standalone/practice/BackingTrackPanel.h"
 #include "standalone/practice/BackingTrackPlayer.h"
+#include "standalone/practice/MetronomePlayHead.h"
 #include "standalone/practice/PracticePanel.h"
 #include "standalone/recorder/RecordPanel.h"
 #include "standalone/recorder/SessionTrack.h"
@@ -45,8 +46,9 @@ public:
         // The recorder comes first, so that it doesn't record what other tools add. The
         // backing track and metronome come last, so that no loop contains them.
         const std::vector<AudioTool*> audioTools{
-            &takes->recorder(), &takes->player(), &looper, backingTrack.get(), &metronome
+            &takes->recorder(), &takes->player(), &looper, backingTrack.get(), &playHead, &metronome
         };
+        processor->setPlayHead(&playHead);
         session = std::make_unique<AudioSession>(*processor, *settings, audioTools);
 
         std::vector<ToolPanel> panels;
@@ -100,6 +102,7 @@ private:
     std::unique_ptr<juce::PropertiesFile> settings;
     std::unique_ptr<plugin::ValtorProcessor> processor;
     Metronome metronome;
+    MetronomePlayHead playHead{metronome};
     Looper looper{metronome};
     std::unique_ptr<SessionShelf> sessions;
     std::unique_ptr<TakeDesk> takes;

@@ -23,6 +23,8 @@ add_executable(valtor_unit_tests
     unit/engine/MicrophoneTests.cpp
     unit/engine/MidPushOverdriveUnitTests.cpp
     unit/engine/ModernHighGainAmpUnitTests.cpp
+    unit/engine/ModulatorBankTests.cpp
+    unit/engine/ModulatorShapesTests.cpp
     unit/engine/MusicalNoteTests.cpp
     unit/engine/NeuralCaptureUnitTests.cpp
     unit/engine/NoiseGateUnitTests.cpp
@@ -59,6 +61,8 @@ add_executable(valtor_unit_tests
     unit/model/DefaultRigTests.cpp
     unit/model/DelayTempoTests.cpp
     unit/model/FavouritesTests.cpp
+    unit/model/ModulatorFormatTests.cpp
+    unit/model/ModulatorTests.cpp
     unit/model/PresetLibraryTests.cpp
     unit/model/PresetLoudnessTests.cpp
     unit/model/PresetTests.cpp
@@ -146,12 +150,15 @@ valtor_add_strict_sources(valtor_app_tests
     app/TakePlayerTests.cpp
     app/TakeRecorderTests.cpp
     app/MicrophonePanelTests.cpp
+    app/ModulatorPanelTests.cpp
+    app/ModulatorTempoTests.cpp
     app/PracticePanelTests.cpp
     ../standalone/practice/BeatLights.cpp
     ../standalone/practice/LetterKeys.cpp
     ../standalone/practice/LoopMemory.cpp
     ../standalone/practice/Looper.cpp
     ../standalone/practice/Metronome.cpp
+    ../standalone/practice/MetronomePlayHead.cpp
     ../standalone/practice/NoteDetector.cpp
     ../standalone/practice/PracticePanel.cpp
     ../standalone/practice/RecentAudio.cpp

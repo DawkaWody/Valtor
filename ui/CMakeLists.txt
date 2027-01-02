@@ -10,10 +10,16 @@ valtor_add_library(valtor_ui
     components/LevelMeter.cpp
     components/QualityControl.cpp
     components/TunerView.cpp
+    modulators/ModulatorControls.cpp
+    modulators/ModulatorPanel.cpp
+    modulators/ModulatorStyle.cpp
+    modulators/StepLevels.cpp
+    modulators/TargetList.cpp
     scenes/SceneBar.cpp
     theme/ValtorLookAndFeel.cpp
     units/CategoryStyle.cpp
     units/FileTexts.cpp
+    units/KnobMenu.cpp
     units/MicrophonePanel.cpp
     units/ParameterEdits.cpp
     units/ParameterKnob.cpp

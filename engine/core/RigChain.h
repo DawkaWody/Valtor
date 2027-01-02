@@ -4,6 +4,7 @@
 #include "engine/core/Routing.h"
 #include "engine/core/UnitSlot.h"
 #include "engine/dsp/AlignmentDelay.h"
+#include "engine/modulators/ModulatorBank.h"
 
 #include <array>
 #include <memory>
@@ -21,15 +22,17 @@ public:
     RigChain() = default;
 
     /// All slots must be prepared with the same specification.
-    /// Without a scene selection there is only one scene.
+    /// Without a scene selection there is only one scene, and without a bank there
+    /// are no modulators.
     RigChain(
         SlotRouting preparedSlots,
         const ProcessSpec& spec,
-        std::shared_ptr<SceneSelection> sceneSelection = nullptr
+        std::shared_ptr<SceneSelection> sceneSelection = nullptr,
+        std::shared_ptr<ModulatorBank> modulatorBank = nullptr
     );
 
     /// Audio thread. Reads mono sound from the first channel and fills them all.
-    void process(AudioBlock block) noexcept;
+    void process(AudioBlock block, const SongTime& time = {}) noexcept;
 
     /// Audio thread.
     void applyAutomation(int automationSlot, float position) noexcept;
@@ -50,6 +53,9 @@ private:
         std::array<AlignmentDelay, numParallelPaths> alignment;
     };
 
+    void processSection(AudioBlock block) noexcept;
+    void processModulated(AudioBlock block, const SongTime& time) noexcept;
+    void applyModulators(const ModulatorValues& values) noexcept;
     void processSplit(
         const Split<std::shared_ptr<UnitSlot>>& split,
         SplitMemory& memory,
@@ -59,6 +65,9 @@ private:
 
     SlotRouting slots;
     std::shared_ptr<SceneSelection> selection;
+    std::shared_ptr<ModulatorBank> modulators;
+    /// True at first, because the slots may come from a chain that was modulated.
+    bool wasModulated = true;
     std::vector<SplitMemory> splitMemory; // One for each split.
     int latency = 0;
 };
