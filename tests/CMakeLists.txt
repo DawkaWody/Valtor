@@ -23,6 +23,8 @@ add_executable(valtor_unit_tests
     unit/engine/MicrophoneTests.cpp
     unit/engine/MidPushOverdriveUnitTests.cpp
     unit/engine/ModernHighGainAmpUnitTests.cpp
+    unit/engine/ModulatorBankTests.cpp
+    unit/engine/ModulatorShapesTests.cpp
     unit/engine/MusicalNoteTests.cpp
     unit/engine/NeuralCaptureUnitTests.cpp
     unit/engine/NoiseGateUnitTests.cpp
@@ -59,6 +61,8 @@ add_executable(valtor_unit_tests
     unit/model/DefaultRigTests.cpp
     unit/model/DelayTempoTests.cpp
     unit/model/FavouritesTests.cpp
+    unit/model/ModulatorFormatTests.cpp
+    unit/model/ModulatorTests.cpp
     unit/model/PresetLibraryTests.cpp
     unit/model/PresetLoudnessTests.cpp
     unit/model/PresetTests.cpp

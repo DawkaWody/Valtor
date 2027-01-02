@@ -54,6 +54,13 @@ UnitState settingsOf(const engine::UnitSlot& slot, const SceneList& scenes) {
             state.automation.emplace(controlId(description, i), slot.automationSlot(i));
         }
     }
+    for (int i = 0; i < slot.switchIndex(); ++i) {
+        for (int modulator = 0; modulator < engine::numModulators; ++modulator) {
+            if (const auto amount = slot.modulation(i, modulator)) {
+                state.modulation[controlId(description, i)][modulator] = *amount;
+            }
+        }
+    }
     return state;
 }
 
@@ -84,6 +91,11 @@ void copySettings(const engine::UnitSlot& source, engine::UnitSlot& destination)
     }
     for (int i = 0; i <= source.switchIndex(); ++i) {
         destination.setAutomationSlot(i, source.automationSlot(i));
+    }
+    for (int i = 0; i < source.switchIndex(); ++i) {
+        for (int modulator = 0; modulator < engine::numModulators; ++modulator) {
+            destination.setModulation(i, modulator, source.modulation(i, modulator));
+        }
     }
 }
 

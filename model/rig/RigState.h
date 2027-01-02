@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/core/Routing.h"
+#include "model/rig/ModulatorList.h"
 #include "model/rig/SceneList.h"
 
 #include <map>
@@ -34,6 +35,10 @@ struct UnitState {
     /// The settings in the other scenes in use, by position from 1. A scene that
     /// is missing here has the settings of the first.
     std::map<int, SceneSettings> laterScenes{};
+    /// How far modulators move each knob, as a share of its travel from -1 to 1. By
+    /// the id of the knob and the number of the modulator from 0. It is the same in
+    /// all scenes. Because it is saved with the unit, it follows wherever that goes.
+    std::map<std::string, std::map<int, float>, std::less<>> modulation{};
 
     bool operator==(const UnitState&) const = default;
 };
@@ -41,11 +46,12 @@ struct UnitState {
 /// Identifies a unit in the rig for as long as it exists. Never saved.
 using InstanceId = int;
 
-/// The saved units of a rig, how they are connected, and its scenes.
+/// The saved units of a rig, how they are connected, its scenes and modulators.
 struct RigUnits : engine::Routing<UnitState> {
     using Routing::Routing;
 
     SceneList scenes;
+    ModulatorList modulators;
 
     bool operator==(const RigUnits&) const = default;
 };
@@ -63,6 +69,7 @@ struct RigSnapshot : engine::Routing<SnapshotUnit> {
     using Routing::Routing;
 
     SceneList scenes;
+    ModulatorList modulators;
 
     bool operator==(const RigSnapshot&) const = default;
 };

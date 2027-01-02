@@ -9,7 +9,9 @@ valtor_add_library(valtor_model
     library/TextFile.cpp
     rig/DefaultRig.cpp
     rig/DelayTempo.cpp
+    rig/ModulatorSettings.cpp
     rig/RigController.cpp
+    rig/RigModulators.cpp
     rig/RigState.cpp
     rig/SceneList.cpp
     rig/SlotSettings.cpp
