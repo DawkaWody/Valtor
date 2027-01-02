@@ -71,6 +71,20 @@ std::optional<InstanceId> RigController::addUnit(std::string_view unitId, const 
     return id;
 }
 
+std::optional<InstanceId> RigController::addUnit(const UnitState& state, const Place& place) {
+    const std::scoped_lock lock{mutex};
+    auto* series = entries.seriesAt(place);
+    auto entry = series != nullptr ? makeEntry(state) : std::nullopt;
+    if (!entry) {
+        return std::nullopt;
+    }
+    const auto id = entry->instanceId;
+    const auto index = std::clamp(place.index, 0, static_cast<int>(series->size()));
+    series->insert(series->begin() + index, std::move(*entry));
+    publish();
+    return id;
+}
+
 void RigController::removeUnit(InstanceId id) {
     const std::scoped_lock lock{mutex};
     if (const auto place = placeOf(id)) {

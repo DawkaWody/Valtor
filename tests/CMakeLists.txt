@@ -56,6 +56,7 @@ add_executable(valtor_unit_tests
     unit/engine/UnitContractTests.cpp
     unit/engine/UnitSlotTests.cpp
     unit/engine/WavReaderTests.cpp
+    unit/model/AmpLibraryTests.cpp
     unit/model/AutomationTests.cpp
     unit/model/BrowserItemTests.cpp
     unit/model/DefaultRigTests.cpp
