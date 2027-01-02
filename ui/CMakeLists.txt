@@ -27,6 +27,9 @@ valtor_add_library(valtor_ui
     units/ParameterEdits.cpp
     units/ParameterKnob.cpp
     units/SpeakerView.cpp
-    units/UnitEditor.cpp)
+    units/UnitEditor.cpp
+    variations/VariationText.cpp
+    variations/VariationWorker.cpp
+    variations/VariationsPanel.cpp)
 target_link_libraries(valtor_ui PUBLIC valtor_engine valtor_model)
 valtor_use_juce_headers(valtor_ui juce::juce_audio_processors juce::juce_gui_basics)

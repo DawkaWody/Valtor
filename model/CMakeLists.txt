@@ -20,7 +20,16 @@ valtor_add_library(valtor_model
     rig/UnitStateJson.cpp
     session/Session.cpp
     session/SessionFolder.cpp
-    settings/QualitySetting.cpp)
+    settings/QualitySetting.cpp
+    variations/ControlRole.cpp
+    variations/LevelMatcher.cpp
+    variations/MovableControl.cpp
+    variations/SoundPrint.cpp
+    variations/SoundProbe.cpp
+    variations/TestRiff.cpp
+    variations/Variation.cpp
+    variations/VariationAudition.cpp
+    variations/VariationMaker.cpp)
 target_link_libraries(valtor_model
     PUBLIC valtor_engine
     PRIVATE nlohmann_json::nlohmann_json)

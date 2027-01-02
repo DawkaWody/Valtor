@@ -85,6 +85,7 @@ private:
             .settings = *settings,
             .rig = processor->rigController(),
             .history = processor->rigHistory(),
+            .audition = processor->variationAudition(),
         });
     }
 

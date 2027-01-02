@@ -61,6 +61,7 @@ add_executable(valtor_unit_tests
     unit/model/AmpLibraryTests.cpp
     unit/model/AutomationTests.cpp
     unit/model/BrowserItemTests.cpp
+    unit/model/ControlRoleTests.cpp
     unit/model/DefaultRigTests.cpp
     unit/model/DelayTempoTests.cpp
     unit/model/FavouritesTests.cpp
@@ -70,6 +71,7 @@ add_executable(valtor_unit_tests
     unit/model/PresetLoudnessTests.cpp
     unit/model/PresetTests.cpp
     unit/model/QualitySettingTests.cpp
+    unit/model/RandomSequenceTests.cpp
     unit/model/RigControllerTests.cpp
     unit/model/TextFileTests.cpp
     unit/model/RigHistoryTests.cpp
@@ -77,7 +79,10 @@ add_executable(valtor_unit_tests
     unit/model/SceneTests.cpp
     unit/model/SessionFolderTests.cpp
     unit/model/SessionTests.cpp
+    unit/model/SoundProbeTests.cpp
     unit/model/SplitTests.cpp
+    unit/model/VariationAuditionTests.cpp
+    unit/model/VariationMakerTests.cpp
     unit/practice/LooperTests.cpp
     unit/practice/MetronomeTests.cpp
     unit/practice/NoteDetectorTests.cpp
@@ -179,6 +184,7 @@ valtor_add_strict_sources(valtor_app_tests
     app/TrackReaderTests.cpp
     app/TunerViewTests.cpp
     app/UnitEditorTests.cpp
+    app/VariationsPanelTests.cpp
     app/ValtorEditorTests.cpp
     app/ValtorProcessorTests.cpp)
 # Sends failed JUCE assertions to the logger in app/Main.cpp, in release builds too.

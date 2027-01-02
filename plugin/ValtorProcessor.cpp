@@ -5,6 +5,8 @@
 #include "model/rig/ParameterIds.h"
 #include "plugin/ValtorEditor.h"
 
+#include <utility>
+
 namespace valtor::plugin {
 
 namespace {
@@ -41,6 +43,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeParameterLayout() {
         )
     );
     return layout;
+}
+
+void store(const model::RigState& state, juce::MemoryBlock& destination) {
+    const auto json = model::toJson(state);
+    destination.replaceAll(json.data(), json.size());
 }
 
 void setParameterValue(
@@ -172,8 +179,11 @@ bool ValtorProcessor::isBusesLayoutSupported(const BusesLayout& layout) const {
 }
 
 void ValtorProcessor::getStateInformation(juce::MemoryBlock& destination) {
-    const auto json = model::toJson(currentState());
-    destination.replaceAll(json.data(), json.size());
+    store(stateWith(model::RigController::unitsOf(audition.original())), destination);
+}
+
+void ValtorProcessor::getHeardState(juce::MemoryBlock& destination) const {
+    store(stateWith(rig.state()), destination);
 }
 
 void ValtorProcessor::setStateInformation(const void* data, int sizeInBytes) {
@@ -186,17 +196,18 @@ void ValtorProcessor::setStateInformation(const void* data, int sizeInBytes) {
     }
 }
 
-model::RigState ValtorProcessor::currentState() const {
+model::RigState ValtorProcessor::stateWith(model::RigUnits units) const {
     return {
         .inputLevelDb = inputLevelDb.load(),
         .outputLevelDb = outputLevelDb.load(),
-        .units = rig.state(),
+        .units = std::move(units),
     };
 }
 
 void ValtorProcessor::restore(const model::RigState& state) {
     setParameterValue(parameters, ids::inputLevel, state.inputLevelDb);
     setParameterValue(parameters, ids::outputLevel, state.outputLevelDb);
+    audition.stop();
     rig.restore(state.units);
     setParameterValue(parameters, ids::scene, static_cast<float>(rig.scenes().selected + 1));
     history.reset(rig.snapshot());

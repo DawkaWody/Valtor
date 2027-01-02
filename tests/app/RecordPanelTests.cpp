@@ -271,6 +271,7 @@ TEST_CASE("RecordPanel records with R, but not while the user types", "[app][edi
         .settings = studio.settings,
         .rig = studio.processor.rigController(),
         .history = studio.processor.rigHistory(),
+        .audition = studio.processor.variationAudition(),
     }};
     panel.setDetailsOpen(true);
     PanelWindow window{panel, practice};

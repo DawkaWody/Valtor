@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/core/RigPlayer.h"
+#include "model/rig/ControlChange.h"
 #include "model/rig/ModulatorSettings.h"
 #include "model/rig/RigState.h"
 
@@ -11,6 +12,7 @@
 #include <mutex>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -64,6 +66,10 @@ public:
     /// Prepares every unit. Never call this while audio is running.
     void prepare(const engine::ProcessSpec& spec);
 
+    /// Silences every unit and begins with the present settings, much faster than
+    /// preparing again. Never call this while audio is running.
+    void restart();
+
     /// Adds a unit before the given place. Returns nothing if the unit id or the
     /// place is unknown.
     std::optional<InstanceId> addUnit(std::string_view unitId, const engine::Place& place);
@@ -88,6 +94,10 @@ public:
     /// DAW moves them. Units, their order and their files belong to all scenes.
     void setParameter(InstanceId id, int index, float value);
     void setBypassed(InstanceId id, bool shouldBeBypassed);
+
+    /// Makes several changes in one scene. Leaves out controls that aren't where a
+    /// change expects them any more, and those that belong to the DAW.
+    void applyChanges(int scene, std::span<const ControlChange> changes);
 
     /// Gives a knob, or the switch after the last knob, the first free
     /// automation slot. Returns nothing if all are taken.
@@ -145,6 +155,9 @@ public:
     void restore(const RigUnits& states);
 
     [[nodiscard]] RigSnapshot snapshot() const;
+
+    /// What is saved of a snapshot.
+    [[nodiscard]] static RigUnits unitsOf(const RigSnapshot& snapshot);
 
     /// Goes back to a snapshot of this rig. Units that still exist keep their
     /// sound, so echoes and reverb don't stop.

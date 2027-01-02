@@ -6,6 +6,7 @@
 #include "model/rig/RigController.h"
 #include "model/rig/RigState.h"
 #include "model/settings/QualitySetting.h"
+#include "model/variations/VariationAudition.h"
 #include "plugin/HostAutomation.h"
 #include "plugin/UserDataFolder.h"
 
@@ -31,6 +32,8 @@ public:
     [[nodiscard]] model::RigController& rigController() { return rig; }
 
     [[nodiscard]] model::RigHistory& rigHistory() { return history; }
+
+    [[nodiscard]] model::VariationAudition& variationAudition() { return audition; }
 
     [[nodiscard]] model::QualitySetting& qualitySetting() { return *quality; }
 
@@ -58,8 +61,13 @@ public:
 
     [[nodiscard]] bool isBusesLayoutSupported(const BusesLayout& layout) const override;
 
+    /// Stores the rig as the user has made it, without a variation that they are only
+    /// listening to.
     void getStateInformation(juce::MemoryBlock& destination) override;
     void setStateInformation(const void* data, int sizeInBytes) override;
+
+    /// The same with the variation, for recordings that have to match their rig.
+    void getHeardState(juce::MemoryBlock& destination) const;
 
     [[nodiscard]] juce::AudioProcessorEditor* createEditor() override;
 
@@ -88,7 +96,7 @@ private:
     void applyParameters() noexcept;
     /// The tempo and position of the DAW, as far as it tells them.
     [[nodiscard]] engine::SongTime songTime() const;
-    [[nodiscard]] model::RigState currentState() const;
+    [[nodiscard]] model::RigState stateWith(model::RigUnits units) const;
     void restore(const model::RigState& state);
     [[nodiscard]] HostAutomation::Slots automationSlots() const;
     /// The scene that the DAW has asked for, from 0. It may be empty.
@@ -102,6 +110,7 @@ private:
     engine::SignalPath signalPath;
     model::RigController rig{signalPath.rig()};
     model::RigHistory history;
+    model::VariationAudition audition{rig};
     HostAutomation automation;
     /// One for all copies in a DAW, so that a choice reaches them all at once.
     juce::SharedResourcePointer<SharedQuality> quality;
