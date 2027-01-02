@@ -74,6 +74,10 @@ public:
     /// Never call this while audio is running through the slot.
     void prepare(const ProcessSpec& spec);
 
+    /// The same without preparing the unit again, which can take long. Silences what
+    /// it has played and begins with the present settings.
+    void restart();
+
     /// Audio thread. Call it before every block.
     void setQuality(Quality quality) noexcept { unit->setQuality(quality); }
 
@@ -106,6 +110,7 @@ private:
     std::vector<float> appliedParameters;
     AudioStorage dryAudio;
     AlignmentDelay dryDelay;
+    int numChannels = 0;
     SmoothedValue effectAmount{1.0F};
     bool hasEchoesLeft = false;
     int quietSamples = 0;

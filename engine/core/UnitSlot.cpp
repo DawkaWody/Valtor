@@ -166,6 +166,14 @@ CapturedGear UnitSlot::capturedGear() const noexcept {
 
 void UnitSlot::prepare(const ProcessSpec& spec) {
     unit->prepare(spec);
+    dryAudio.prepare(spec.numChannels, spec.maximumBlockSize);
+    numChannels = spec.numChannels;
+    effectAmount.prepare(spec.sampleRate);
+    longestEchoGap = static_cast<int>(description().longestEchoGapSeconds * spec.sampleRate);
+    restart();
+}
+
+void UnitSlot::restart() {
     // Nothing is known about the unit's settings now, so all are sent again.
     appliedParameters.clear();
     appliedParameters.reserve(numParameters);
@@ -175,11 +183,9 @@ void UnitSlot::prepare(const ProcessSpec& spec) {
     }
     unit->reset();
 
-    dryAudio.prepare(spec.numChannels, spec.maximumBlockSize);
-    dryDelay.prepare(spec.numChannels, unit->latencySamples());
+    dryDelay.prepare(numChannels, unit->latencySamples());
     effectAmount.setTarget(isBypassed() ? 0.0F : 1.0F);
-    effectAmount.prepare(spec.sampleRate);
-    longestEchoGap = static_cast<int>(description().longestEchoGapSeconds * spec.sampleRate);
+    effectAmount.reset();
     hasEchoesLeft = false;
     quietSamples = 0;
 }

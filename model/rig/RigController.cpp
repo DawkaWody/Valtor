@@ -54,6 +54,16 @@ void RigController::prepare(const engine::ProcessSpec& spec) {
     player.prepare(spec.sampleRate);
 }
 
+void RigController::restart() {
+    const std::scoped_lock lock{mutex};
+    const auto spec = currentSpec;
+    if (spec) {
+        forEachUnit(entries, [](const Entry& entry) { entry.slot->restart(); });
+        publish();
+        player.prepare(spec->sampleRate);
+    }
+}
+
 std::optional<InstanceId> RigController::addUnit(std::string_view unitId, const Place& place) {
     const std::scoped_lock lock{mutex};
     auto* series = entries.seriesAt(place);
@@ -155,6 +165,26 @@ void RigController::setBypassed(InstanceId id, bool shouldBeBypassed) {
     const std::scoped_lock lock{mutex};
     if (const auto* entry = find(id); entry != nullptr && !entry->isPathMix) {
         entry->slot->setBypassed(shouldBeBypassed);
+    }
+}
+
+void RigController::applyChanges(int scene, std::span<const ControlChange> changes) {
+    const std::scoped_lock lock{mutex};
+    for (const auto& change : changes) {
+        const auto* entry = find(change.unit);
+        if (!isControl(entry, change.control) ||
+            entry->slot->automationSlot(change.control) != engine::noAutomationSlot) {
+            continue;
+        }
+        auto& slot = *entry->slot;
+        if (change.control == slot.switchIndex()) {
+            const float current = slot.isBypassedIn(scene) ? 0.0F : 1.0F;
+            if (current == change.before) {
+                slot.setBypassedIn(scene, change.after == 0.0F);
+            }
+        } else if (slot.parameterIn(scene, change.control) == change.before) {
+            slot.setParameterIn(scene, change.control, change.after);
+        }
     }
 }
 
@@ -351,13 +381,18 @@ float RigController::takePeak(InstanceId id) {
 }
 
 RigUnits RigController::state() const {
+    return unitsOf(snapshot());
+}
+
+RigUnits RigController::unitsOf(const RigSnapshot& snapshot) {
     const auto stateOf = [](const SnapshotUnit& unit) { return unit.state; };
-    const auto current = snapshot();
     RigUnits units;
     static_cast<engine::Routing<UnitState>&>(units) = engine::convertRouting<UnitState>(
-        current, stateOf, [&stateOf](const SnapshotUnit& mix, int /*path*/) { return stateOf(mix); }
+        snapshot, stateOf, [&stateOf](const SnapshotUnit& mix, int /*path*/) {
+            return stateOf(mix);
+        }
     );
-    units.scenes = current.scenes;
+    units.scenes = snapshot.scenes;
     return units;
 }
 

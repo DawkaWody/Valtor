@@ -56,6 +56,7 @@ add_executable(valtor_unit_tests
     unit/engine/WavReaderTests.cpp
     unit/model/AutomationTests.cpp
     unit/model/BrowserItemTests.cpp
+    unit/model/ControlRoleTests.cpp
     unit/model/DefaultRigTests.cpp
     unit/model/DelayTempoTests.cpp
     unit/model/FavouritesTests.cpp
@@ -63,6 +64,7 @@ add_executable(valtor_unit_tests
     unit/model/PresetLoudnessTests.cpp
     unit/model/PresetTests.cpp
     unit/model/QualitySettingTests.cpp
+    unit/model/RandomSequenceTests.cpp
     unit/model/RigControllerTests.cpp
     unit/model/TextFileTests.cpp
     unit/model/RigHistoryTests.cpp
@@ -70,7 +72,10 @@ add_executable(valtor_unit_tests
     unit/model/SceneTests.cpp
     unit/model/SessionFolderTests.cpp
     unit/model/SessionTests.cpp
+    unit/model/SoundProbeTests.cpp
     unit/model/SplitTests.cpp
+    unit/model/VariationAuditionTests.cpp
+    unit/model/VariationMakerTests.cpp
     unit/practice/LooperTests.cpp
     unit/practice/MetronomeTests.cpp
     unit/practice/NoteDetectorTests.cpp
