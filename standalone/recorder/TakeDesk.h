@@ -35,7 +35,7 @@ public:
     TakeDesk(
         plugin::ValtorProcessor& liveProcessor,
         SessionShelf& sessionShelf,
-        Metronome& metronome,
+        Metronome& metronomeToUse,
         TakeRecorder::Options recorderOptions = {}
     );
     /// Keeps a take that is still being recorded. The audio device must be closed.
@@ -103,6 +103,7 @@ private:
 
     plugin::ValtorProcessor& processor;
     SessionShelf& shelf;
+    const Metronome& metronome;
     TakeRecorder::Options options;
     TakeRecorder takeRecorder;
     TakePlayer takePlayer;

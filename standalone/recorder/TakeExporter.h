@@ -22,6 +22,8 @@ public:
         juce::File destination;
         /// The state of a ValtorProcessor, or empty.
         juce::MemoryBlock rig;
+        /// For modulators that follow it. The take starts with a beat.
+        double beatsPerMinute = 120.0;
     };
 
     struct Result {

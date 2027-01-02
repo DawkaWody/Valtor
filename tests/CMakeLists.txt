@@ -150,12 +150,14 @@ valtor_add_strict_sources(valtor_app_tests
     app/TakePlayerTests.cpp
     app/TakeRecorderTests.cpp
     app/MicrophonePanelTests.cpp
+    app/ModulatorTempoTests.cpp
     app/PracticePanelTests.cpp
     ../standalone/practice/BeatLights.cpp
     ../standalone/practice/LetterKeys.cpp
     ../standalone/practice/LoopMemory.cpp
     ../standalone/practice/Looper.cpp
     ../standalone/practice/Metronome.cpp
+    ../standalone/practice/MetronomePlayHead.cpp
     ../standalone/practice/NoteDetector.cpp
     ../standalone/practice/PracticePanel.cpp
     ../standalone/practice/RecentAudio.cpp
