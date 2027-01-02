@@ -4,7 +4,8 @@ namespace valtor::engine {
 
 namespace {
 
-/// Resistance from grid to cathode once the grid conducts, from Koren's 12AX7 model.
+/// Resistance from grid to cathode once the grid conducts, the same for all
+/// tubes in Koren's triode model.
 constexpr double conductingGridOhms = 2000.0;
 
 } // namespace

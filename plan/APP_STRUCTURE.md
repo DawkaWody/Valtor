@@ -47,7 +47,7 @@ Valtor/
 │   └── analysis/           Tuner, meters, spectrum
 ├── model/
 │   ├── rig/                Chain, splits, scenes
-│   ├── library/            Presets, tags, search, bundles
+│   ├── library/            Presets, saved amps, tags, search, bundles
 │   ├── session/            Takes, notes, tempo
 │   ├── settings/           Choices that belong to the computer
 │   └── history/            Undo and redo
@@ -98,6 +98,9 @@ IDs never change after release, so old presets keep loading.
 
 - An amp is made of preamp, tone stack, power amp and cabinet sections with standard connections
 - Built-in amps are saved combinations of these sections; the amp builder edits the same data
+- `AmpCircuit` joins the sections that `AmpParts` names. `TubeAmpUnit` turns a list of parameters into such parts, so an amp is little more than its description
+- Parameters are on the front panel or are components. The unit editor shows the two groups on separate pages
+- A new part needs a new circuit. Each amp has a second one ready, which is built from the new parts, runs unheard until it has settled, and then fades in. Curves of tubes are calculated beforehand and shared by all amps
 - A capture replaces the sections it covers: an amp head keeps the cabinet, a full amp hides it
 
 ## 5. Signal flow
@@ -161,9 +164,11 @@ Modulators move a knob around the value that the DAW sends. The DAW never sees t
 
 | | Linux | Windows |
 |---|---|---|
-| Presets, IRs, captures | `~/.local/share/valtor` | `%APPDATA%\Valtor` |
+| Presets, saved amps, IRs, captures | `~/.local/share/valtor` | `%APPDATA%\Valtor` |
 | Settings, including the quality | `~/.config/valtor` | `%APPDATA%\Valtor` |
 | Sessions | User's choice, default `~/Music/Valtor` | User's choice, default `Music\Valtor` |
+
+Presets are `presets/*.valtorpreset` and saved amps `amps/*.valtoramp`. A saved amp holds the format version, its name, the unit and the values of its parameters.
 
 A session is a folder that can be copied or moved as a whole:
 

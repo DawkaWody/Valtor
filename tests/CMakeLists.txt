@@ -3,12 +3,14 @@ include(Catch)
 # Engine and model tests. They link no JUCE, which proves the separation.
 add_executable(valtor_unit_tests
     support/AllocationGuard.cpp
+    unit/engine/AmpPartsTests.cpp
     unit/engine/AnalogChorusUnitTests.cpp
     unit/engine/BiquadTests.cpp
     unit/engine/ParameterPositionTests.cpp
     unit/engine/CaptureFileTests.cpp
     unit/engine/CleanBoostUnitTests.cpp
     unit/engine/ColdClipperTests.cpp
+    unit/engine/ComponentTests.cpp
     unit/engine/ConvolverTests.cpp
     unit/engine/DecibelsTests.cpp
     unit/engine/DelayLineTests.cpp
@@ -56,6 +58,7 @@ add_executable(valtor_unit_tests
     unit/engine/UnitContractTests.cpp
     unit/engine/UnitSlotTests.cpp
     unit/engine/WavReaderTests.cpp
+    unit/model/AmpLibraryTests.cpp
     unit/model/AutomationTests.cpp
     unit/model/BrowserItemTests.cpp
     unit/model/DefaultRigTests.cpp

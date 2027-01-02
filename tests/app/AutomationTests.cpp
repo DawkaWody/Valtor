@@ -1,4 +1,6 @@
 #include "plugin/ValtorProcessor.h"
+#include "tests/support/VisibleParts.h"
+#include "ui/units/ParameterKnob.h"
 #include "ui/units/UnitEditor.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -104,13 +106,11 @@ TEST_CASE("Turning an automated knob by hand tells the DAW", "[app][automation]"
     editor.toggleAutomation(0);
     editor.show(rig.units().front());
 
-    for (auto* child : editor.getChildren()) {
-        if (const auto* knob = dynamic_cast<ui::ParameterKnob*>(child)) {
-            knob->onEditStarted();
-            knob->onValueChange(12.0F);
-            knob->onEditFinished();
-        }
-    }
+    const auto knobs = tests::visibleParts<ui::ParameterKnob>(editor);
+    REQUIRE(knobs.size() == 1);
+    knobs.front()->onEditStarted();
+    knobs.front()->onValueChange(12.0F);
+    knobs.front()->onEditFinished();
 
     CHECK(host.events == juce::StringArray{"begin 0", "move 0 1.00", "end 0"});
     editor.toggleAutomation(0);
@@ -127,9 +127,7 @@ TEST_CASE("The unit editor follows a knob moved by the DAW", "[app][automation]"
     rig.setParameter(id, 0, -10.0F);
     editor.updateValues(rig.units().front());
 
-    for (auto* child : editor.getChildren()) {
-        if (const auto* knob = dynamic_cast<ui::ParameterKnob*>(child)) {
-            CHECK_THAT(knob->value(), WithinAbs(-10.0, 0.01));
-        }
-    }
+    const auto knobs = tests::visibleParts<ui::ParameterKnob>(editor);
+    REQUIRE(knobs.size() == 1);
+    CHECK_THAT(knobs.front()->value(), WithinAbs(-10.0, 0.01));
 }

@@ -1,13 +1,14 @@
 #include "ui/units/UnitEditor.h"
 
 #include "engine/cab/MicrophoneParameters.h"
+#include "model/library/SavedAmp.h"
 #include "ui/theme/Colours.h"
 #include "ui/units/CategoryStyle.h"
 #include "ui/units/FileTexts.h"
-#include "ui/units/KnobMenu.h"
 
 #include <algorithm>
 #include <utility>
+#include <vector>
 
 namespace valtor::ui {
 
@@ -25,8 +26,6 @@ constexpr int fileRowHeight = 30;
 constexpr int fileButtonWidth = 130;
 constexpr int sharedFileButtonWidth = 200;
 constexpr int panelGap = 6;
-constexpr int knobWidth = 104;
-constexpr int knobHeight = 128;
 constexpr float titleFontSize = 22.0F;
 constexpr float cornerSize = 8.0F;
 constexpr int colourBarHeight = 4;
@@ -94,7 +93,8 @@ void UnitEditor::show(const std::optional<model::UnitInfo>& unit) {
         std::exchange(shownUnit, unit ? std::optional{unit->instanceId} : std::nullopt);
     const auto previousPage =
         microphonePanel ? microphonePanel->page() : MicrophonePanel::Page::microphone1;
-    knobs.clear();
+    const auto previousControlPage = controls ? controls->page() : ControlPages::Page::frontPanel;
+    controls.reset();
     microphonePanel.reset();
 
     isPathMix = unit && unit->isPathMix;
@@ -129,6 +129,9 @@ void UnitEditor::show(const std::optional<model::UnitInfo>& unit) {
         if (microphonePanel && previousUnit == shownUnit) {
             microphonePanel->showPage(previousPage);
         }
+        if (controls && previousUnit == shownUnit) {
+            controls->showPage(previousControlPage);
+        }
         if (hasFile) {
             showFile(*unit);
         } else {
@@ -153,9 +156,24 @@ void UnitEditor::showControls(const model::UnitInfo& unit) {
         addAndMakeVisible(*microphonePanel);
         return;
     }
+    std::vector<int> shown;
     for (int i = 0; i < static_cast<int>(unit.description->parameters.size()); ++i) {
         if (isUsed(unit, i)) {
-            addKnob(edits, unit, i);
+            shown.push_back(i);
+        }
+    }
+    controls = std::make_unique<ControlPages>(edits, unit, shown, colour);
+    if (model::canBeSaved(*unit.description)) {
+        controls->setSaveAction([this] { requestSaving(); });
+    }
+    addAndMakeVisible(*controls);
+}
+
+void UnitEditor::requestSaving() const {
+    for (const auto& unit : rig.units()) {
+        if (unit.instanceId == shownUnit && onSaveRequested) {
+            onSaveRequested(unit);
+            return; // The receiver may have replaced what is shown.
         }
     }
 }
@@ -166,19 +184,6 @@ bool UnitEditor::isUsed(const model::UnitInfo& unit, int index) {
     const auto position = static_cast<std::size_t>(index);
     return position >= parameters.size() || MicrophonePanel::canShow(unit) ||
            !engine::microphone_ids::isMicrophoneId(parameters[position].id);
-}
-
-void UnitEditor::addKnob(const ParameterEdits& edits, const model::UnitInfo& unit, int index) {
-    auto knob = std::make_unique<ParameterKnob>(edits.description(index), colour);
-    knob->setValue(unit.parameters[static_cast<std::size_t>(index)]);
-    knob->setAutomationSlot(edits.automationSlot(index));
-    knob->onEditStarted = [edits, index] { edits.begin(index); };
-    knob->onValueChange = [edits, index](float value) { edits.change(index, value); };
-    knob->onEditFinished = [edits, index] { edits.end(index); };
-    knob->setModulation(unit.modulation[static_cast<std::size_t>(index)]);
-    connectKnobMenu(*knob, edits, index);
-    addAndMakeVisible(*knob);
-    knobs.push_back({.index = index, .component = std::move(knob)});
 }
 
 void UnitEditor::updateValues(const model::UnitInfo& unit) {
@@ -195,11 +200,9 @@ void UnitEditor::updateValues(const model::UnitInfo& unit) {
         microphonePanel->setValues(unit.parameters);
         microphonePanel->setModulation(unit.modulation);
     }
-    for (const auto& [index, knob] : knobs) {
-        knob->setModulation(unit.modulation[static_cast<std::size_t>(index)]);
-        if (!knob->isBeingDragged()) {
-            knob->setValue(unit.parameters[static_cast<std::size_t>(index)]);
-        }
+    if (controls) {
+        controls->setValues(unit.parameters);
+        controls->setModulation(unit.modulation);
     }
 }
 
@@ -360,27 +363,9 @@ void UnitEditor::resized() {
     if (microphonePanel) {
         microphonePanel->setBounds(area.withTrimmedBottom(panelGap));
     }
-    layOutKnobs(area);
-}
-
-void UnitEditor::layOutKnobs(juce::Rectangle<int> area) {
-    juce::FlexBox box;
-    box.flexWrap = juce::FlexBox::Wrap::wrap;
-    box.justifyContent = juce::FlexBox::JustifyContent::center;
-    box.alignContent = juce::FlexBox::AlignContent::center;
-
-    // With many knobs, two rows have to share the height.
-    const int knobsPerRow = juce::jmax(1, area.getWidth() / knobWidth);
-    const int rows = (static_cast<int>(knobs.size()) + knobsPerRow - 1) / knobsPerRow;
-    const int height = rows > 0 ? juce::jmin(knobHeight, area.getHeight() / rows) : knobHeight;
-    for (const auto& knob : knobs) {
-        box.items.add(
-            juce::FlexItem(*knob.component)
-                .withWidth(static_cast<float>(knobWidth))
-                .withHeight(static_cast<float>(height))
-        );
+    if (controls) {
+        controls->setBounds(area);
     }
-    box.performLayout(area);
 }
 
 } // namespace valtor::ui

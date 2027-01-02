@@ -68,6 +68,10 @@ public:
     /// place is unknown.
     std::optional<InstanceId> addUnit(std::string_view unitId, const engine::Place& place);
 
+    /// Like the other addUnit, but the unit starts with saved settings. Scenes that are
+    /// missing there get those of the first.
+    std::optional<InstanceId> addUnit(const UnitState& state, const engine::Place& place);
+
     /// Removes a unit. Removing the mix of a path removes the path with its
     /// units, and the other path becomes part of the series.
     void removeUnit(InstanceId id);
