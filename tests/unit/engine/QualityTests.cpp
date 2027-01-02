@@ -1,6 +1,7 @@
 // What the quality modes change, measured on the units that have them.
 
 #include "engine/dsp/QualityFade.h"
+#include "engine/units/amp/CustomAmpUnit.h"
 #include "engine/units/amp/ModernHighGainAmpUnit.h"
 #include "engine/units/amp/SparklingCleanAmpUnit.h"
 #include "engine/units/drive/CleanBoostUnit.h"
@@ -119,13 +120,58 @@ constexpr Approved approved<MidPushOverdriveUnit>{
     0.0669541731F,
 };
 
+// The same for units that the user approved later. Played by commit 40dffd1, before their
+// parts could be changed.
+
+template <>
+constexpr Approved approved<ModernHighGainAmpUnit>{
+    -0.0544778369F,
+    -0.0731556788F,
+    0.127038717F,
+    -0.0927743539F,
+    0.0513608083F,
+    0.129046157F,
+    -0.109773919F,
+    0.103187628F,
+    -0.0498961546F,
+    -0.0697400197F,
+    0.128879845F,
+    -0.0917288139F,
+    0.051994931F,
+    0.129412845F,
+    -0.10953331F,
+    0.103337638F,
+};
+
+template <>
+constexpr Approved approved<HardClipDistortionUnit>{
+    0.000327928399F,
+    -0.0627450719F,
+    0.063431792F,
+    -0.0419284925F,
+    -0.0328645594F,
+    0.0627592951F,
+    -0.0633347109F,
+    0.0543312468F,
+    0.00195841724F,
+    -0.0627790242F,
+    0.0634149835F,
+    -0.0419425555F,
+    -0.0328691863F,
+    0.0627586842F,
+    -0.063334927F,
+    0.0543309823F,
+};
+
 } // namespace
 
 TEMPLATE_TEST_CASE(
     "Normal quality sounds exactly as approved",
     "[engine][quality]",
     SparklingCleanAmpUnit,
-    MidPushOverdriveUnit
+    ModernHighGainAmpUnit,
+    MidPushOverdriveUnit,
+    HardClipDistortionUnit
 ) {
     TestType unit;
     unit.prepare(spec);
@@ -147,7 +193,8 @@ TEMPLATE_TEST_CASE(
     MidPushOverdriveUnit,
     HardClipDistortionUnit,
     RoundFuzzUnit,
-    ModernHighGainAmpUnit
+    ModernHighGainAmpUnit,
+    CustomAmpUnit
 ) {
     constexpr Tone highNote{.frequency = 4186.0, .amplitude = 0.25};
 
@@ -167,7 +214,8 @@ TEMPLATE_TEST_CASE(
     MidPushOverdriveUnit,
     HardClipDistortionUnit,
     RoundFuzzUnit,
-    ModernHighGainAmpUnit
+    ModernHighGainAmpUnit,
+    CustomAmpUnit
 ) {
     const auto quality = GENERATE(Quality::eco, Quality::high);
     const double frequency = GENERATE(100.0, 1000.0, 5000.0, 10000.0);
@@ -189,7 +237,8 @@ TEMPLATE_TEST_CASE(
     MidPushOverdriveUnit,
     HardClipDistortionUnit,
     RoundFuzzUnit,
-    ModernHighGainAmpUnit
+    ModernHighGainAmpUnit,
+    CustomAmpUnit
 ) {
     const auto quality = GENERATE(Quality::eco, Quality::high);
     CAPTURE(static_cast<int>(quality));
@@ -231,7 +280,8 @@ TEMPLATE_TEST_CASE(
     MidPushOverdriveUnit,
     HardClipDistortionUnit,
     RoundFuzzUnit,
-    ModernHighGainAmpUnit
+    ModernHighGainAmpUnit,
+    CustomAmpUnit
 ) {
     const auto parameters = TestType::staticDescription().parameters;
     const auto turnAllKnobs = [&parameters](TestType& unit) {

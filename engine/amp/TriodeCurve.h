@@ -1,25 +1,25 @@
 #pragma once
 
+#include "engine/amp/TubeTypes.h"
 #include "engine/dsp/LookupCurve.h"
 
 namespace valtor::engine {
 
-/// The parts around a common-cathode triode that set its working point.
+/// A common-cathode triode and the parts that set its working point.
 struct TriodeCircuit {
     double supplyVolts;
     double plateOhms;
     double cathodeOhms;
+    TriodeModel tube = modelOf(PreampTube::tube12ax7);
 };
 
-/// Amperes through a 12AX7 for voltages measured from its cathode, by Norman Koren's
-/// triode equation with his parameters (see TriodeCurve).
-[[nodiscard]] double triodePlateCurrent(double plateVolts, double gridVolts);
+/// Amperes through a triode for voltages measured from its cathode, by Norman Koren's
+/// equation (see TriodeModel).
+[[nodiscard]] double
+triodePlateCurrent(const TriodeModel& tube, double plateVolts, double gridVolts);
 
-/// Plate current of a 12AX7 with its load resistor, for every grid voltage.
-///
-/// The tube follows Norman Koren's triode equation ("Improved vacuum tube models
-/// for SPICE simulations", 1996, https://www.normankoren.com/Audio/). Finding the
-/// point where it meets the load line is slow, so the result is kept in a table.
+/// Plate current of a triode with its load resistor, for every grid voltage. Finding the
+/// point where the tube meets the load line is slow, so the result is kept in a table.
 class TriodeCurve {
 public:
     /// Never create one on the audio thread.

@@ -2,16 +2,15 @@
 
 #include "model/rig/RigController.h"
 #include "ui/units/AutomationHost.h"
+#include "ui/units/ControlPages.h"
 #include "ui/units/MicrophonePanel.h"
 #include "ui/units/ParameterEdits.h"
-#include "ui/units/ParameterKnob.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
 #include <memory>
 #include <optional>
-#include <vector>
 
 namespace valtor::ui {
 
@@ -41,15 +40,13 @@ public:
     /// as changed.
     std::function<void()> onEdited;
 
-private:
-    struct Knob {
-        int index;
-        std::unique_ptr<ParameterKnob> component;
-    };
+    /// Called when the user wants to save the shown amp.
+    std::function<void(const model::UnitInfo&)> onSaveRequested;
 
+private:
     void showControls(const model::UnitInfo& unit);
     [[nodiscard]] static bool isUsed(const model::UnitInfo& unit, int index);
-    void addKnob(const ParameterEdits& edits, const model::UnitInfo& unit, int index);
+    void requestSaving() const;
     void showAutomationMenu();
     void showFile(const model::UnitInfo& unit);
     /// Units and their files belong to all scenes. With more than one in use, the
@@ -57,7 +54,6 @@ private:
     void updateSharedButtons();
     void showFileMessage(const juce::String& text, const juce::String& hint, bool isWarning);
     void chooseFile();
-    void layOutKnobs(juce::Rectangle<int> area);
     void notifyEdited() const;
 
     model::RigController& rig;
@@ -74,8 +70,8 @@ private:
     juce::ToggleButton onButton;
     juce::TextButton removeButton;
     juce::TextButton automateButton;
-    std::vector<Knob> knobs;
-    /// Replaces the knobs of a cabinet with movable microphones.
+    std::unique_ptr<ControlPages> controls;
+    /// Replaces the controls of a cabinet with movable microphones.
     std::unique_ptr<MicrophonePanel> microphonePanel;
 
     juce::Label fileLabel;

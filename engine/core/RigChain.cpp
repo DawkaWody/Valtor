@@ -52,10 +52,12 @@ void processPath(
 RigChain::RigChain(
     SlotRouting preparedSlots,
     const ProcessSpec& spec,
-    std::shared_ptr<SceneSelection> sceneSelection
+    std::shared_ptr<SceneSelection> sceneSelection,
+    std::shared_ptr<ModulatorBank> modulatorBank
 )
     : slots(std::move(preparedSlots))
     , selection(std::move(sceneSelection))
+    , modulators(std::move(modulatorBank))
     , splitMemory(slots.splits.size())
     , latency(latencyOf(slots.start)) {
     for (std::size_t i = 0; i < slots.splits.size(); ++i) {
@@ -75,7 +77,40 @@ RigChain::RigChain(
     }
 }
 
-void RigChain::process(AudioBlock block) noexcept {
+void RigChain::process(AudioBlock block, const SongTime& time) noexcept {
+    if (modulators != nullptr && modulators->isInUse()) {
+        processModulated(block, time);
+        wasModulated = true;
+        return;
+    }
+    if (wasModulated) {
+        applyModulators({}); // Puts every knob back to where it was set.
+        wasModulated = false;
+    }
+    processSection(block);
+}
+
+/// Plays in short sections, so that knobs move often enough whatever the block size.
+void RigChain::processModulated(AudioBlock block, const SongTime& time) noexcept {
+    modulators->startBlock(time);
+    int start = 0;
+    while (start < block.numSamples()) {
+        if (modulators->updateIfDue()) {
+            applyModulators(modulators->values());
+        }
+        const int length = std::min(modulators->samplesUntilUpdate(), block.numSamples() - start);
+        const auto section = block.section(start, length);
+        modulators->advance(section.channel(0));
+        processSection(section);
+        start += length;
+    }
+}
+
+void RigChain::applyModulators(const ModulatorValues& values) noexcept {
+    forEachUnit(slots, [&values](const auto& slot) { slot->applyModulators(values); });
+}
+
+void RigChain::processSection(AudioBlock block) noexcept {
     int activeChannels = 1;
     processSeries(slots.start, block, activeChannels);
     for (std::size_t i = 0; i < slots.splits.size(); ++i) {

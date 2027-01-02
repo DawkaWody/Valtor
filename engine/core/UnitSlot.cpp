@@ -6,6 +6,7 @@
 #include <cassert>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <utility>
 
 namespace valtor::engine {
@@ -14,6 +15,8 @@ namespace {
 
 /// Echoes below -90 dB are over.
 constexpr float quietPeak = 3e-5F;
+
+constexpr float noModulation = std::numeric_limits<float>::quiet_NaN();
 
 } // namespace
 
@@ -24,7 +27,12 @@ UnitSlot::UnitSlot(
     , selection(std::move(sceneSelection))
     , numParameters(unit->description().parameters.size())
     , parameters(numParameters * numScenes)
-    , automationSlots(numParameters + 1) {
+    , automationSlots(numParameters + 1)
+    , modulationAmounts(numParameters * numModulators)
+    , movements(numParameters) {
+    for (auto& amount : modulationAmounts) {
+        amount.store(noModulation);
+    }
     for (auto& slot : automationSlots) {
         slot.store(noAutomationSlot);
     }
@@ -148,6 +156,48 @@ void UnitSlot::applyAutomation(int automationSlot, float position) noexcept {
     }
 }
 
+std::size_t UnitSlot::modulationPosition(int index, int modulator) const noexcept {
+    assert(index >= 0 && index < switchIndex());
+    assert(modulator >= 0 && modulator < numModulators);
+    return static_cast<std::size_t>(index) * numModulators + static_cast<std::size_t>(modulator);
+}
+
+void UnitSlot::setModulation(int index, int modulator, std::optional<float> amount) noexcept {
+    assert(!amount || canBeModulated(description().parameters[static_cast<std::size_t>(index)]));
+    modulationAmounts[modulationPosition(index, modulator)].store(
+        amount ? std::clamp(*amount, -1.0F, 1.0F) : noModulation, std::memory_order_relaxed
+    );
+    hasModulation.store(
+        std::ranges::any_of(
+            modulationAmounts,
+            [](const auto& stored) { return !std::isnan(stored.load(std::memory_order_relaxed)); }
+        ),
+        std::memory_order_relaxed
+    );
+}
+
+std::optional<float> UnitSlot::modulation(int index, int modulator) const noexcept {
+    const float amount =
+        modulationAmounts[modulationPosition(index, modulator)].load(std::memory_order_relaxed);
+    return std::isnan(amount) ? std::nullopt : std::optional{amount};
+}
+
+void UnitSlot::applyModulators(const ModulatorValues& values) noexcept {
+    const bool wasModulated =
+        std::exchange(isModulated, hasModulation.load(std::memory_order_relaxed));
+    if (!isModulated && !wasModulated) {
+        return;
+    }
+    for (std::size_t i = 0; i < numParameters; ++i) {
+        float movement = 0.0F;
+        for (int modulator = 0; modulator < numModulators; ++modulator) {
+            const auto amount = modulation(static_cast<int>(i), modulator);
+            movement += amount.value_or(0.0F) * values[static_cast<std::size_t>(modulator)];
+        }
+        movements[i] = movement;
+    }
+}
+
 int UnitSlot::latencySamples() const noexcept {
     return unit->latencySamples();
 }
@@ -166,6 +216,18 @@ CapturedGear UnitSlot::capturedGear() const noexcept {
 
 void UnitSlot::prepare(const ProcessSpec& spec) {
     unit->prepare(spec);
+    dryAudio.prepare(spec.numChannels, spec.maximumBlockSize);
+    numChannels = spec.numChannels;
+    effectAmount.prepare(spec.sampleRate);
+    longestEchoGap = static_cast<int>(description().longestEchoGapSeconds * spec.sampleRate);
+    restart();
+}
+
+void UnitSlot::restart() {
+    // Modulators move the knobs again from where they are set.
+    std::ranges::fill(movements, 0.0F);
+    isModulated = false;
+
     // Nothing is known about the unit's settings now, so all are sent again.
     appliedParameters.clear();
     appliedParameters.reserve(numParameters);
@@ -175,11 +237,9 @@ void UnitSlot::prepare(const ProcessSpec& spec) {
     }
     unit->reset();
 
-    dryAudio.prepare(spec.numChannels, spec.maximumBlockSize);
-    dryDelay.prepare(spec.numChannels, unit->latencySamples());
+    dryDelay.prepare(numChannels, unit->latencySamples());
     effectAmount.setTarget(isBypassed() ? 0.0F : 1.0F);
-    effectAmount.prepare(spec.sampleRate);
-    longestEchoGap = static_cast<int>(description().longestEchoGapSeconds * spec.sampleRate);
+    effectAmount.reset();
     hasEchoesLeft = false;
     quietSamples = 0;
 }
@@ -300,7 +360,9 @@ void UnitSlot::storeDryAudio(AudioBlock block) noexcept {
 
 void UnitSlot::applyChangedParameters(int scene) noexcept {
     for (std::size_t i = 0; i < numParameters; ++i) {
-        const float value = parameterIn(scene, static_cast<int>(i));
+        const float value = movedValue(
+            description().parameters[i], parameterIn(scene, static_cast<int>(i)), movements[i]
+        );
         if (value != appliedParameters[i]) {
             appliedParameters[i] = value;
             unit->setParameter(static_cast<int>(i), value);

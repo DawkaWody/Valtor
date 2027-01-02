@@ -27,6 +27,7 @@ struct PanelFixture {
             .settings = settings,
             .rig = processor.rigController(),
             .history = processor.rigHistory(),
+            .audition = processor.variationAudition(),
         });
     }
 
@@ -185,6 +186,30 @@ TEST_CASE("PracticePanel sets delays in one undoable step", "[app][practice]") {
 
     CHECK(std::abs(rig.units().front().parameters.front() - 250.0F) < 0.01F);
     CHECK(fixture.processor.rigHistory().undo() == before);
+}
+
+TEST_CASE("PracticePanel keeps variations out of the undo history", "[app][practice]") {
+    PanelFixture fixture;
+    auto& rig = fixture.processor.rigController();
+    rig.addUnit("delay.digital", 0);
+    const auto delay = rig.units().front();
+    constexpr int tone = 2;
+    const float before = delay.parameters[tone];
+    fixture.processor.variationAudition().listenTo({
+        .scene = 0,
+        .changes = {{
+            .unit = delay.instanceId,
+            .control = tone,
+            .knob = &delay.description->parameters[tone],
+            .before = before,
+            .after = 1000.0F,
+        }},
+    });
+    const auto panel = fixture.open();
+
+    controlTitled<juce::TextButton>(*panel, "Set delays to eighth notes").onClick();
+
+    CHECK(rig.units().front().parameters[tone] == before);
 }
 
 TEST_CASE("PracticePanel draws all states at the smallest width", "[app][practice]") {

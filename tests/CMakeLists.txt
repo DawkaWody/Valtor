@@ -3,12 +3,14 @@ include(Catch)
 # Engine and model tests. They link no JUCE, which proves the separation.
 add_executable(valtor_unit_tests
     support/AllocationGuard.cpp
+    unit/engine/AmpPartsTests.cpp
     unit/engine/AnalogChorusUnitTests.cpp
     unit/engine/BiquadTests.cpp
     unit/engine/ParameterPositionTests.cpp
     unit/engine/CaptureFileTests.cpp
     unit/engine/CleanBoostUnitTests.cpp
     unit/engine/ColdClipperTests.cpp
+    unit/engine/ComponentTests.cpp
     unit/engine/ConvolverTests.cpp
     unit/engine/DecibelsTests.cpp
     unit/engine/DelayLineTests.cpp
@@ -23,6 +25,8 @@ add_executable(valtor_unit_tests
     unit/engine/MicrophoneTests.cpp
     unit/engine/MidPushOverdriveUnitTests.cpp
     unit/engine/ModernHighGainAmpUnitTests.cpp
+    unit/engine/ModulatorBankTests.cpp
+    unit/engine/ModulatorShapesTests.cpp
     unit/engine/MusicalNoteTests.cpp
     unit/engine/NeuralCaptureUnitTests.cpp
     unit/engine/NoiseGateUnitTests.cpp
@@ -54,15 +58,20 @@ add_executable(valtor_unit_tests
     unit/engine/UnitContractTests.cpp
     unit/engine/UnitSlotTests.cpp
     unit/engine/WavReaderTests.cpp
+    unit/model/AmpLibraryTests.cpp
     unit/model/AutomationTests.cpp
     unit/model/BrowserItemTests.cpp
+    unit/model/ControlRoleTests.cpp
     unit/model/DefaultRigTests.cpp
     unit/model/DelayTempoTests.cpp
     unit/model/FavouritesTests.cpp
+    unit/model/ModulatorFormatTests.cpp
+    unit/model/ModulatorTests.cpp
     unit/model/PresetLibraryTests.cpp
     unit/model/PresetLoudnessTests.cpp
     unit/model/PresetTests.cpp
     unit/model/QualitySettingTests.cpp
+    unit/model/RandomSequenceTests.cpp
     unit/model/RigControllerTests.cpp
     unit/model/TextFileTests.cpp
     unit/model/RigHistoryTests.cpp
@@ -70,7 +79,10 @@ add_executable(valtor_unit_tests
     unit/model/SceneTests.cpp
     unit/model/SessionFolderTests.cpp
     unit/model/SessionTests.cpp
+    unit/model/SoundProbeTests.cpp
     unit/model/SplitTests.cpp
+    unit/model/VariationAuditionTests.cpp
+    unit/model/VariationMakerTests.cpp
     unit/practice/LooperTests.cpp
     unit/practice/MetronomeTests.cpp
     unit/practice/NoteDetectorTests.cpp
@@ -146,12 +158,15 @@ valtor_add_strict_sources(valtor_app_tests
     app/TakePlayerTests.cpp
     app/TakeRecorderTests.cpp
     app/MicrophonePanelTests.cpp
+    app/ModulatorPanelTests.cpp
+    app/ModulatorTempoTests.cpp
     app/PracticePanelTests.cpp
     ../standalone/practice/BeatLights.cpp
     ../standalone/practice/LetterKeys.cpp
     ../standalone/practice/LoopMemory.cpp
     ../standalone/practice/Looper.cpp
     ../standalone/practice/Metronome.cpp
+    ../standalone/practice/MetronomePlayHead.cpp
     ../standalone/practice/NoteDetector.cpp
     ../standalone/practice/PracticePanel.cpp
     ../standalone/practice/RecentAudio.cpp
@@ -169,6 +184,7 @@ valtor_add_strict_sources(valtor_app_tests
     app/TrackReaderTests.cpp
     app/TunerViewTests.cpp
     app/UnitEditorTests.cpp
+    app/VariationsPanelTests.cpp
     app/ValtorEditorTests.cpp
     app/ValtorProcessorTests.cpp)
 # Sends failed JUCE assertions to the logger in app/Main.cpp, in release builds too.

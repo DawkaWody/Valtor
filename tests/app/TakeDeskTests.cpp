@@ -100,6 +100,30 @@ TEST_CASE("TakeDesk loads the rig of a take and brings back the old one", "[app]
     CHECK(rig.state() == own);
 }
 
+TEST_CASE("A take stores the variation that was heard while recording", "[app][recorder]") {
+    RecordingStudio studio;
+    auto& rig = studio.processor.rigController();
+    rig.restore(levelRig(6.0F));
+    const auto unit = rig.units().front();
+    studio.processor.variationAudition().listenTo({
+        .scene = 0,
+        .changes = {{
+            .unit = unit.instanceId,
+            .control = 0,
+            .knob = &unit.description->parameters[0],
+            .before = 6.0F,
+            .after = -3.0F,
+        }},
+    });
+
+    studio.recordTake();
+
+    const auto json = valtor::model::readTextFile(studio.shelf->filesOf(firstTake(studio)).rig);
+    const auto stored = valtor::model::rigStateFromJson(json.value_or(std::string{}));
+    REQUIRE(stored);
+    CHECK_THAT(stored->units.start.front().parameters.at("level"), WithinAbs(-3.0, 1e-3));
+}
+
 TEST_CASE("TakeDesk keeps the live rig if that of a take is damaged", "[app][recorder]") {
     RecordingStudio studio;
     studio.recordTake();

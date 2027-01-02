@@ -3,6 +3,7 @@
 #include "model/history/RigHistory.h"
 #include "model/rig/DelayTempo.h"
 #include "model/rig/RigController.h"
+#include "model/variations/VariationAudition.h"
 #include "standalone/practice/BeatLights.h"
 #include "standalone/practice/LetterKeys.h"
 #include "standalone/practice/Looper.h"
@@ -25,6 +26,7 @@ struct PracticeServices {
     juce::PropertiesFile& settings;
     model::RigController& rig;
     model::RigHistory& history;
+    model::VariationAudition& audition;
 };
 
 /// The controls of the metronome and the looper.

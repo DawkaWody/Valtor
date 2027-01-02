@@ -27,6 +27,13 @@ enum class ParameterScale {
     logarithmic,
 };
 
+/// Where the editor shows a knob or switch.
+enum class ParameterGroup {
+    frontPanel,
+    /// Parts inside the unit, which are changed less often.
+    components,
+};
+
 /// Describes one knob or switch. The id is stored in presets and never changes.
 struct ParameterDescription {
     std::string_view id;
@@ -39,6 +46,7 @@ struct ParameterDescription {
     /// Names of the values 0, 1, 2 and so on, for a switch or a list. Values in
     /// between, which automation can send, count as the nearest one.
     std::span<const std::string_view> choices = {};
+    ParameterGroup group = ParameterGroup::frontPanel;
 };
 
 /// Everything the browser, editor and presets need to know about a unit.

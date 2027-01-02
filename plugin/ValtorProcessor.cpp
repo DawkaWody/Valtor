@@ -5,6 +5,8 @@
 #include "model/rig/ParameterIds.h"
 #include "plugin/ValtorEditor.h"
 
+#include <utility>
+
 namespace valtor::plugin {
 
 namespace {
@@ -41,6 +43,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeParameterLayout() {
         )
     );
     return layout;
+}
+
+void store(const model::RigState& state, juce::MemoryBlock& destination) {
+    const auto json = model::toJson(state);
+    destination.replaceAll(json.data(), json.size());
 }
 
 void setParameterValue(
@@ -136,10 +143,25 @@ void ValtorProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
     // Some hosts say that they are exporting only now, on the audio thread. That is
     // safe, because no quality has another delay or needs anything to be built.
     signalPath.rig().setQuality(quality->current(isNonRealtime()));
+    signalPath.rig().setSongTime(songTime());
     const engine::AudioBlock block{
         buffer.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples()
     };
     signalPath.process(block, getTotalNumInputChannels());
+}
+
+engine::SongTime ValtorProcessor::songTime() const {
+    engine::SongTime time;
+    const auto* host = getPlayHead();
+    const auto position = host != nullptr ? host->getPosition() : juce::nullopt;
+    if (!position) {
+        return time;
+    }
+    time.beatsPerMinute = position->getBpm().orFallback(time.beatsPerMinute);
+    if (const auto beat = position->getPpqPosition(); beat && position->getIsPlaying()) {
+        time.beat = *beat;
+    }
+    return time;
 }
 
 void ValtorProcessor::applyParameters() noexcept {
@@ -157,8 +179,11 @@ bool ValtorProcessor::isBusesLayoutSupported(const BusesLayout& layout) const {
 }
 
 void ValtorProcessor::getStateInformation(juce::MemoryBlock& destination) {
-    const auto json = model::toJson(currentState());
-    destination.replaceAll(json.data(), json.size());
+    store(stateWith(model::RigController::unitsOf(audition.original())), destination);
+}
+
+void ValtorProcessor::getHeardState(juce::MemoryBlock& destination) const {
+    store(stateWith(rig.state()), destination);
 }
 
 void ValtorProcessor::setStateInformation(const void* data, int sizeInBytes) {
@@ -171,17 +196,18 @@ void ValtorProcessor::setStateInformation(const void* data, int sizeInBytes) {
     }
 }
 
-model::RigState ValtorProcessor::currentState() const {
+model::RigState ValtorProcessor::stateWith(model::RigUnits units) const {
     return {
         .inputLevelDb = inputLevelDb.load(),
         .outputLevelDb = outputLevelDb.load(),
-        .units = rig.state(),
+        .units = std::move(units),
     };
 }
 
 void ValtorProcessor::restore(const model::RigState& state) {
     setParameterValue(parameters, ids::inputLevel, state.inputLevelDb);
     setParameterValue(parameters, ids::outputLevel, state.outputLevelDb);
+    audition.stop();
     rig.restore(state.units);
     setParameterValue(parameters, ids::scene, static_cast<float>(rig.scenes().selected + 1));
     history.reset(rig.snapshot());

@@ -132,6 +132,21 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 | 87 | At normal speed and pitch, a backing track bypasses the library | Always use it | The track stays exactly as it was recorded |
 | 88 | A session stores where its backing track is, not a copy. Paths inside the session's folder are relative | Copying the track | Saves space, but a moved track has to be opened again |
 | 89 | Sessions remember the loop, speed, pitch and volume of the track, but not the position. Choosing a track in a new session creates its folder | Also storing the position | Practice usually starts at the beginning or the loop |
+| 90 | Amp parts are ordinary choices and knobs of a unit | A separate kind of data for amps | Scenes, undo, presets and automation work with them at once. The amps keep their approved sound until a part is changed |
+| 91 | The cabinet stays a unit of its own, also with the amp builder | A cabinet inside each built amp | Cabinets, captures and impulse responses combine freely. A saved amp doesn't bring its cabinet |
+| 92 | Modulators move knobs around the position they were set to, and are saved with the rig | Modulators that own the knob | Turning a knob by hand still works, and removing a modulator leaves the sound as it was set |
+| 93 | The graph view comes after the other parts of M5 | All at once | It changes the shape that the other parts build on |
+| 94 | The amp builder is one unit, `amp.custom`, with a choice of clean, crunch and high-gain preamps | A separate builder screen | It works in rigs, scenes and presets like any other amp |
+| 95 | A swapped part is heard after about 0.17 seconds | Switching at once | The new circuit settles before it fades in, so nothing clicks. Meanwhile the amp takes twice the processor time |
+| 96 | Swapping parts keeps the level roughly the same, and small power tubes lose less power than real ones | True levels | Parts can be compared by their sound. Real tubes of low gain would be over 20 dB quieter |
+| 97 | A saved amp is a small file with the unit and its values in the scene that was playing. It leaves out the cabinet and the other scenes | Saving amps as presets | It can be added to any rig like a unit |
+| 98 | Diodes are an ordinary choice in the overdrive and the distortion, and change within 20 ms | A pedal for each diode | Same circuit, so one unit is enough |
+| 99 | All scenes share the modulators and what they move. A rig has up to 8, each with up to 16 knobs | Modulators for each scene | Easier to follow. A scene can still turn the knob that is moved |
+| 100 | Waves and step patterns move a knob both ways around its setting, playing strength only in one direction | One rule for all | Matches how such effects are usually heard |
+| 101 | In the app, modulators follow the tempo of the metronome, even when it is silent. Exported takes start on a beat | A tempo of their own | One tempo for everything |
+| 102 | Variations are random within limits and checked by playing a test riff through a copy of the rig | Guided by tags, or plain random | Works for every unit, and each variation is about as loud as the original. Takes about a second, more for large rigs |
+| 103 | Saving while listening to a variation stores the original. Recorded takes store what is heard | Storing the variation | Nothing is lost before the user decides to keep one |
+| 104 | Variations never exchange the preamp of an amp, and levels are only used to match the loudness | Changing everything | Another preamp would be another amp |
 
 ## Risks
 
@@ -150,6 +165,5 @@ Details are in [TECH.md](TECH.md) and [APP_STRUCTURE.md](APP_STRUCTURE.md).
 
 ### Can wait
 - Will milestone builds be shared publicly?
-- How should "suggest variations" work: random within limits, or guided by tags?
 - What is the final list of tags?
 - Is "Valtor" the final name, and is it free to use?

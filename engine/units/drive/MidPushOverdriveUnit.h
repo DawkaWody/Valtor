@@ -2,6 +2,7 @@
 
 #include "engine/core/Unit.h"
 #include "engine/dsp/Biquad.h"
+#include "engine/dsp/DiodeSwitch.h"
 #include "engine/dsp/FeedbackDiodeClipper.h"
 #include "engine/dsp/OnePoleHighPass.h"
 #include "engine/dsp/Oversampler.h"
@@ -17,7 +18,7 @@ namespace valtor::engine {
 /// highs after it, so the middle stands out.
 class MidPushOverdriveUnit final : public Unit {
 public:
-    enum Parameter : int { drive, tone, level };
+    enum Parameter : int { drive, tone, level, diodes };
 
     MidPushOverdriveUnit() noexcept;
 
@@ -59,6 +60,7 @@ private:
     };
 
     void applyTone(Quality quality) noexcept;
+    void applyDiodes(Quality quality) noexcept;
 
     std::vector<Channel> channels;
     QualityFade qualityFade;
@@ -69,6 +71,7 @@ private:
     /// too heavy to calculate for every sample.
     SmoothedValue tonePosition;
     int samplesUntilControl = 0;
+    DiodeSwitch diodeSwitch;
 };
 
 } // namespace valtor::engine

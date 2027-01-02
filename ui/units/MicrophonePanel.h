@@ -29,6 +29,9 @@ public:
 
     void setValues(std::span<const float> values);
 
+    /// Shows how modulators move the knobs.
+    void setModulation(std::span<const model::KnobModulation> modulation);
+
     void showPage(Page newPage);
 
     [[nodiscard]] Page page() const { return shownPage; }
