@@ -17,11 +17,14 @@ constexpr auto preferredDeviceType = "JACK";
 } // namespace
 
 AudioSession::AudioSession(
-    juce::AudioProcessor& processorToPlay, juce::PropertiesFile& settingsFile
+    juce::AudioProcessor& processorToPlay,
+    juce::PropertiesFile& settingsFile,
+    std::vector<AudioTool*> tools
 )
     : processor(processorToPlay)
     , settings(settingsFile)
-    , safePlayback(devices, player) {
+    , toolChain(player, std::move(tools))
+    , safePlayback(devices, toolChain) {
     player.setProcessor(&processor);
     openDevice();
     // The devices from the start are the user's own choice, not a change.

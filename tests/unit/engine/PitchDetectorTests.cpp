@@ -4,10 +4,13 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <numbers>
 #include <random>
+#include <tuple>
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
@@ -142,4 +145,30 @@ TEST_CASE("The tuner survives unusable input", "[engine][analysis]") {
     CHECK_FALSE(detectPitch({}, 48000.0));
     CHECK_FALSE(detectPitch(tooShort, 48000.0));
     CHECK_FALSE(detectPitch(invalid, 48000.0));
+}
+
+TEST_CASE("The tuner survives a change from one note to another", "[engine][analysis]") {
+    // These pairs once led it far outside the sound, which crashed the app.
+    const auto [first, second, change] = GENERATE(
+        std::tuple{262.0, 214.0, std::size_t{4000}},
+        std::tuple{330.0, 269.0, std::size_t{4000}},
+        std::tuple{247.0, 93.0, std::size_t{3000}},
+        std::tuple{392.0, 76.0, std::size_t{2000}},
+        std::tuple{269.0, 124.0, std::size_t{3000}},
+        std::tuple{539.0, 440.0, std::size_t{4000}},
+        std::tuple{143.0, 85.0, std::size_t{3000}},
+        std::tuple{906.0, 175.0, std::size_t{2000}}
+    );
+    CAPTURE(first, second, change);
+    auto samples = tone(first, {1.0}, 48000.0);
+    const auto next = tone(second, {1.0}, 48000.0);
+    std::copy(
+        next.begin() + static_cast<std::ptrdiff_t>(change),
+        next.end(),
+        samples.begin() + static_cast<std::ptrdiff_t>(change)
+    );
+
+    const auto pitch = detectPitch(samples, 48000.0);
+
+    CHECK((!pitch || std::isfinite(pitch->frequency)));
 }

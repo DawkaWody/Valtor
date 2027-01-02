@@ -1,5 +1,6 @@
 #pragma once
 
+#include "standalone/audio/AudioToolChain.h"
 #include "standalone/audio/SafeDeviceManager.h"
 #include "standalone/audio/SafePlayback.h"
 
@@ -12,7 +13,12 @@ namespace valtor::standalone {
 /// Sound starts off, because a microphone next to speakers would feed back.
 class AudioSession {
 public:
-    AudioSession(juce::AudioProcessor& processorToPlay, juce::PropertiesFile& settingsFile);
+    /// The tools must outlive this object.
+    AudioSession(
+        juce::AudioProcessor& processorToPlay,
+        juce::PropertiesFile& settingsFile,
+        std::vector<AudioTool*> tools
+    );
     ~AudioSession();
     AudioSession(const AudioSession&) = delete;
     AudioSession& operator=(const AudioSession&) = delete;
@@ -34,6 +40,7 @@ private:
     juce::PropertiesFile& settings;
     SafeDeviceManager devices;
     juce::AudioProcessorPlayer player;
+    AudioToolChain toolChain;
     juce::String openError;
     SafePlayback safePlayback;
 };

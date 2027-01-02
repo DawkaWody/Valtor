@@ -61,7 +61,7 @@ Valtor/
 ├── plugin/
 ├── standalone/
 │   ├── audio/              ASIO, WASAPI, JACK, live output setup
-│   ├── recorder/
+│   ├── recorder/           Takes: recording, playing, exporting
 │   ├── practice/           Looper, metronome, backing tracks
 │   └── capture/            Capture wizard
 ├── trainer/                Python add-on
@@ -107,6 +107,12 @@ Input > calibration > tuner tap > rig graph > master > output
               +-- dry recording                  +-- wet recording, live output
 ```
 
+- In the standalone app, recorder, metronome, looper and backing track are `AudioTool`s around the rig. `AudioToolChain` runs them in a fixed order.
+- The recorder comes first, so it hears the guitar before anything changes it. Then come the player for takes, which replaces the guitar, the looper, the backing track, and the metronome last. So neither recordings nor loops contain clicks, and loops don't contain the backing track.
+- The metronome also keeps the time. Each tool that records has its own `StartCue`, which waits for the count-in or the first note.
+- A take gets its files after it has begun. Until then its sound waits in memory, so a cancelled count-in leaves nothing on the disk.
+- Backing tracks at normal speed and pitch are played as they are. Otherwise a `StretchedReader` changes them. Its delay stays hidden, because it reads ahead in the track, past the end of a loop too. The guitar is never delayed.
+- The metronome holds the tempo. Opening a session sets it, and the open session saves it.
 - The rig is one graph. The chain and cable views are two ways to show it.
 - For now the graph has a fixed shape: a series of units that can split into two paths and merge again, several times but not inside each other. `Routing` in `engine/core` describes it for playing, saving, undo and the interface alike.
 - Each path ends with its mix, a unit with level and pan that is never listed in the browser.
@@ -145,6 +151,23 @@ Assignments are saved with the rig.
 | Presets, IRs, captures | `~/.local/share/valtor` | `%APPDATA%\Valtor` |
 | Settings, including the quality | `~/.config/valtor` | `%APPDATA%\Valtor` |
 | Sessions | User's choice, default `~/Music/Valtor` | User's choice, default `Music\Valtor` |
+
+A session is a folder that can be copied or moved as a whole:
+
+```text
+Blues in A/
+├── session.json        Name, tempo, notes, backing track and the list of takes
+└── take-1/
+    ├── dry.wav         The guitar as the device sent it, mono
+    ├── wet.wav         The finished sound, stereo, moved forward by the delay of the rig
+    ├── rig.json        The rig with its scenes at the start of the take
+    └── unfinished.json Only while recording, and after a crash
+```
+
+- `backingTrack` in `session.json` holds the file, loop, speed, pitch and volume. A path that isn't absolute starts in the session's folder. Tracks are not copied, so one that is moved can't be found any more, but its entry is kept.
+- Both sound files are made complete on the disk every second. A crash or power cut costs at most the last second or so, and the next start offers the take again.
+- Changes to knobs or scenes during a take are heard in `wet.wav` but not stored in `rig.json`. If they change the delay of the rig, the rest of `wet.wav` is off by the difference.
+- Recording stops by itself while 100 MB are still free, so that the session can be saved.
 
 The standalone app and several plugin copies may use the library at once. Files are written in full before replacing the old version, and changes are picked up by the others.
 
