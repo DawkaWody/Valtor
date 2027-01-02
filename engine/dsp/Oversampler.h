@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstddef>
+#include <span>
 
 namespace valtor::engine {
 
@@ -27,12 +28,19 @@ public:
     /// order, and turns them back into one.
     template <typename Process>
     [[nodiscard]] double process(double input, Process&& changeSample) noexcept {
+        return processTogether(input, [&changeSample](std::span<double> samples) {
+            for (double& sample : samples) {
+                sample = changeSample(sample);
+            }
+        });
+    }
+
+    /// The same for a process that takes all of these samples at once.
+    template <typename Process>
+    [[nodiscard]] double processTogether(double input, Process&& changeSamples) noexcept {
         Samples samples{};
         upsample(input, samples);
-        const std::size_t factor = std::size_t{2} << numInnerStages;
-        for (std::size_t i = 0; i < factor; ++i) {
-            samples[i] = changeSample(samples[i]);
-        }
+        changeSamples(std::span{samples}.first(std::size_t{2} << numInnerStages));
         return downsample(samples);
     }
 

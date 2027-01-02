@@ -1,8 +1,14 @@
 # The sound engine. It must not depend on JUCE.
 valtor_add_library(valtor_engine
+    amp/AmpCircuit.cpp
+    amp/CleanPreamp.cpp
     amp/ColdClipper.cpp
+    amp/CrunchPreamp.cpp
     amp/HighGainPreamp.cpp
+    amp/OutputTransformer.cpp
     amp/PowerAmp.cpp
+    amp/ShelvingToneStack.cpp
+    amp/ToneControls.cpp
     amp/ToneStack.cpp
     amp/TriodeCurve.cpp
     amp/TriodeStage.cpp
@@ -24,14 +30,13 @@ valtor_add_library(valtor_engine
     dsp/Convolver.cpp
     dsp/DelayLine.cpp
     dsp/DelayTimeFade.cpp
+    dsp/DiodeSwitch.cpp
     dsp/DotProduct.cpp
     dsp/FeedbackDelayNetwork.cpp
-    dsp/DiodeSwitch.cpp
     dsp/FeedbackDiodeClipper.cpp
     dsp/OpAmpGainStage.cpp
     dsp/Oversampler.cpp
     dsp/PitchTimeStretcher.cpp
-    dsp/QualityFade.cpp
     dsp/RateConverter.cpp
     dsp/SmoothedValue.cpp
     dsp/TransistorPairFuzz.cpp
@@ -40,9 +45,11 @@ valtor_add_library(valtor_engine
     neural/NetworkShape.cpp
     neural/NeuralModel.cpp
     units/UnitRegistry.cpp
+    units/amp/CustomAmpUnit.cpp
     units/amp/ModernHighGainAmpUnit.cpp
     units/amp/NeuralCaptureUnit.cpp
     units/amp/SparklingCleanAmpUnit.cpp
+    units/amp/TubeAmpUnit.cpp
     units/cabinet/OpenBackCabinetUnit.cpp
     units/delay/DigitalDelayUnit.cpp
     units/drive/CleanBoostUnit.cpp

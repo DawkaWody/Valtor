@@ -10,21 +10,34 @@ namespace {
 // those marked as estimates were chosen for this project by measurement.
 
 constexpr double supplyVolts = 350.0;
-constexpr TriodeCircuit highGainCircuit{
-    .supplyVolts = supplyVolts,
-    .plateOhms = 220e3,
-    .cathodeOhms = 1800.0,
-};
-constexpr TriodeCircuit middleCircuit{
-    .supplyVolts = supplyVolts,
-    .plateOhms = 100e3,
-    .cathodeOhms = 1800.0,
-};
-constexpr ColdClipperCircuit coldClipperCircuit{
-    .supplyVolts = supplyVolts,
-    .plateOhms = 100e3,
-    .cathodeOhms = 39e3,
-};
+
+/// Every tube is replaced together, without changing the parts around them.
+TriodeCircuit highGainCircuit(PreampTube tube) noexcept {
+    return {
+        .supplyVolts = supplyVolts,
+        .plateOhms = 220e3,
+        .cathodeOhms = 1800.0,
+        .tube = modelOf(tube),
+    };
+}
+
+TriodeCircuit middleCircuit(PreampTube tube) noexcept {
+    return {
+        .supplyVolts = supplyVolts,
+        .plateOhms = 100e3,
+        .cathodeOhms = 1800.0,
+        .tube = modelOf(tube),
+    };
+}
+
+ColdClipperCircuit coldClipperCircuit(PreampTube tube) noexcept {
+    return {
+        .supplyVolts = supplyVolts,
+        .plateOhms = 100e3,
+        .cathodeOhms = 39e3,
+        .tube = modelOf(tube),
+    };
+}
 
 // The small cathode capacitors leave bass with less gain. The coupling capacitors are
 // estimates, smaller than usual: they remove more bass and recover faster after a
@@ -48,17 +61,6 @@ constexpr TriodeInput lastStageParts{
     .cathodeFarads = 0.68e-6,
 };
 
-/// A tone stack in the British style, which leaves more mids than an American one.
-constexpr ToneStackParts toneStackParts{
-    .trebleOhms = 250e3,
-    .bassOhms = 1e6,
-    .midOhms = 25e3,
-    .slopeOhms = 47e3,
-    .trebleFarads = 470e-12,
-    .bassFarads = 22e-9,
-    .midFarads = 22e-9,
-};
-
 // Corners of the resistors in front of the grids with the input capacitance of the
 // tubes, about 0.1 nF (https://valvewizard.co.uk/gridstopper.html), and of the
 // capacitor across the load of the cold clipper. All are estimates.
@@ -70,17 +72,17 @@ constexpr double interstageBassFrequency = 100.0;
 
 } // namespace
 
-HighGainTubes::HighGainTubes()
-    : highGain(highGainCircuit)
-    , middle(middleCircuit)
-    , coldClipper(coldClipperCircuit) {}
+HighGainTubes::HighGainTubes(PreampTube tube)
+    : highGain(highGainCircuit(tube))
+    , middle(middleCircuit(tube))
+    , coldClipper(coldClipperCircuit(tube)) {}
 
-HighGainPreamp::HighGainPreamp(const HighGainTubes& tubes) noexcept
+HighGainPreamp::HighGainPreamp(const HighGainTubes& tubes, ToneStackKind toneStackKind) noexcept
     : firstStage(tubes.highGain, firstStageParts)
     , secondStage(tubes.middle, secondStageParts)
     , coldClipper(&tubes.coldClipper)
     , lastStage(tubes.highGain, lastStageParts)
-    , toneStack(toneStackParts) {}
+    , toneStack(toneStackKind) {}
 
 void HighGainPreamp::prepare(double sampleRate) noexcept {
     firstStage.prepare(sampleRate);
