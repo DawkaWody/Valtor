@@ -62,8 +62,8 @@ template <std::size_t Size>
 class LinearNetwork {
 public:
     /// Call setEquations afterwards.
-    void prepare(double sampleRate) noexcept {
-        halfStep = 0.5 / sampleRate;
+    void prepare(double newSampleRate) noexcept {
+        halfStep = 0.5 / newSampleRate;
         reset();
     }
 

@@ -14,9 +14,9 @@ public:
         : current(initialSetup)
         , next(initialSetup) {}
 
-    void prepare(double sampleRate) noexcept {
-        settlingLength = static_cast<int>(sampleRate * settlingSeconds);
-        fadeLength = std::max(1, static_cast<int>(sampleRate * fadeSeconds));
+    void prepare(double newSampleRate) noexcept {
+        settlingLength = static_cast<int>(newSampleRate * settlingSeconds);
+        fadeLength = std::max(1, static_cast<int>(newSampleRate * fadeSeconds));
         reset();
     }
 
