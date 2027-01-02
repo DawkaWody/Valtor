@@ -36,6 +36,9 @@ public:
     /// and selects it.
     void addUnit(std::string_view unitId);
 
+    /// The same for a unit with saved settings.
+    void addUnit(const model::UnitState& state);
+
     /// Selects a unit and scrolls to it.
     void showUnit(model::InstanceId id) { selectIndex(indexOf(id)); }
 
@@ -65,6 +68,7 @@ private:
         std::optional<juce::Rectangle<int>> marker;
     };
 
+    void showAdded(std::optional<model::InstanceId> id);
     void addTile(const model::UnitInfo& unit);
     void select(std::optional<model::InstanceId> id);
     void selectIndex(int index);

@@ -51,6 +51,15 @@ MainView::MainView(
         chain.addUnit(unitId);
         setBrowserOpen(false);
     };
+    browser.onAmpChosen = [this](const model::UnitState& amp) {
+        chain.addUnit(amp);
+        setBrowserOpen(false);
+    };
+    browser.onAmpSavingCancelled = [this] { setBrowserOpen(false); };
+    unitEditor.onSaveRequested = [this](const model::UnitInfo& unit) {
+        setBrowserOpen(true);
+        browser.saveAmp(unit);
+    };
     browser.onPresetLoaded = [this] { recordEdit(); };
     browseButton.setButtonText(TRANS("Browse"));
     browseButton.onClick = [this] {

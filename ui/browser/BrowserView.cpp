@@ -24,6 +24,12 @@ constexpr float cornerSize = 8.0F;
 constexpr float itemFontSize = 15.0F;
 constexpr float headingFontSize = 13.0F;
 constexpr int allItemsId = 1;
+/// Starts the keys of saved amps, also in the favourites.
+constexpr std::string_view ampKeyPrefix = "amp/";
+
+std::string keyOf(const model::AmpEntry& entry) {
+    return std::string{ampKeyPrefix} + entry.key();
+}
 
 juce::String fromUtf8(const std::string& text) {
     return juce::String::fromUTF8(text.c_str());
@@ -56,9 +62,12 @@ BrowserView::BrowserView(
 )
     : rig(rigController)
     , library(libraryFolder / "presets")
+    , ampLibrary(libraryFolder / "amps")
     , favourites(libraryFolder / "favourites.json")
-    , savePanel(library) {
+    , savePanel(library)
+    , ampPanel(ampLibrary) {
     setUpControls();
+    setUpAmpPanel();
     showPage(Page::units);
 }
 
@@ -91,6 +100,8 @@ void BrowserView::setUpControls() {
     favouriteButton.onClick = [this] { toggleFavourite(); };
     saveButton.setButtonText(TRANS("Save rig..."));
     saveButton.onClick = [this] { showSavePanel(true); };
+    renameButton.setButtonText(TRANS("Rename..."));
+    renameButton.onClick = [this] { renameSelected(); };
     removeButton.onClick = [this] { removeSelected(); };
     importButton.setButtonText(TRANS("Import..."));
     importButton.onClick = [this] { importPreset(); };
@@ -115,11 +126,35 @@ void BrowserView::setUpControls() {
              &saveButton,
              &importButton,
              &exportButton,
+             &renameButton,
              &removeButton,
          }) {
         addAndMakeVisible(child);
     }
     addChildComponent(savePanel);
+}
+
+void BrowserView::setUpAmpPanel() {
+    ampPanel.onSaved = [this](const std::string& name) {
+        // A renamed amp stays a favourite.
+        const auto* old = isSavingFromRig ? nullptr : selectedAmp();
+        const auto newKey = std::string{ampKeyPrefix} + ampLibrary.keyFor(name);
+        const bool keepsFavourite =
+            old != nullptr && keyOf(*old) != newKey && favourites.contains(keyOf(*old));
+        if (keepsFavourite && favourites.toggle(keyOf(*old)) && !favourites.contains(newKey)) {
+            static_cast<void>(favourites.toggle(newKey));
+        }
+        searchField.clear();
+        showPage(Page::units);
+        selectName(name);
+    };
+    ampPanel.onCancelled = [this] {
+        showForm(nullptr);
+        if (isSavingFromRig && onAmpSavingCancelled) {
+            onAmpSavingCancelled();
+        }
+    };
+    addChildComponent(ampPanel);
 }
 
 void BrowserView::showPage(Page newPage) {
@@ -131,10 +166,13 @@ void BrowserView::showPage(Page newPage) {
 
     items.clear();
     presets.clear();
+    amps.clear();
     if (isPresets) {
         readPresets();
     } else {
         readUnits();
+        readAmps();
+        std::ranges::stable_sort(items, {}, &model::BrowserItem::group);
     }
     fillFilterMenus();
     updateRows();
@@ -161,7 +199,25 @@ void BrowserView::readUnits() {
         }
         items.push_back(std::move(item));
     }
-    std::ranges::stable_sort(items, {}, &model::BrowserItem::group);
+}
+
+void BrowserView::readAmps() {
+    amps = ampLibrary.amps();
+    for (const auto& entry : amps) {
+        juce::String builtFrom;
+        for (const auto* unit : engine::allUnitDescriptions()) {
+            if (unit->id == entry.amp.unitId) {
+                builtFrom = translated(unit->name);
+            }
+        }
+        items.push_back({
+            .key = keyOf(entry),
+            .name = entry.amp.name,
+            .group = TRANS("My amps").toStdString(),
+            .hint = (TRANS("Saved from:") + " " + builtFrom).toStdString(),
+            .tags = {},
+        });
+    }
 }
 
 void BrowserView::readPresets() {
@@ -238,6 +294,15 @@ const model::PresetEntry* BrowserView::selectedPreset() const {
     return &presets[static_cast<std::size_t>(item - items.data())];
 }
 
+const model::AmpEntry* BrowserView::selectedAmp() const {
+    const auto* item = itemAt(list.getSelectedRow());
+    if (item == nullptr || shownPage != Page::units) {
+        return nullptr;
+    }
+    const auto match = std::ranges::find(amps, item->key, &keyOf);
+    return match == amps.end() ? nullptr : &*match;
+}
+
 std::vector<std::string> BrowserView::listedNames() const {
     std::vector<std::string> names;
     for (const auto& row : rows) {
@@ -274,7 +339,9 @@ void BrowserView::updateSelection() {
                                                           : TRANS("Favourite")
     );
     exportButton.setEnabled(preset != nullptr);
-    removeButton.setEnabled(preset != nullptr && !preset->isBuiltIn());
+    const auto* amp = selectedAmp();
+    renameButton.setEnabled(amp != nullptr);
+    removeButton.setEnabled(amp != nullptr || (preset != nullptr && !preset->isBuiltIn()));
     removeButton.setButtonText(TRANS("Delete"));
     isRemovalConfirmed = false;
 }
@@ -288,6 +355,12 @@ void BrowserView::useSelected() {
         rig.restore(entry->preset.units);
         if (onPresetLoaded) {
             onPresetLoaded();
+        }
+        return;
+    }
+    if (const auto* entry = selectedAmp()) {
+        if (onAmpChosen) {
+            onAmpChosen(unitStateOf(entry->amp));
         }
         return;
     }
@@ -313,9 +386,25 @@ void BrowserView::toggleFavourite() {
     }
 }
 
+void BrowserView::saveAmp(const model::UnitInfo& unit) {
+    isSavingFromRig = true;
+    showPage(Page::units);
+    showForm(&ampPanel);
+    ampPanel.openForSaving(model::savedAmpFrom(unit, {}));
+}
+
+void BrowserView::renameSelected() {
+    if (const auto* entry = selectedAmp()) {
+        isSavingFromRig = false;
+        showForm(&ampPanel);
+        ampPanel.openForRenaming(*entry);
+    }
+}
+
 void BrowserView::removeSelected() {
-    const auto* entry = selectedPreset();
-    if (entry == nullptr) {
+    const auto* preset = selectedPreset();
+    const auto* amp = selectedAmp();
+    if (preset == nullptr && amp == nullptr) {
         return;
     }
     if (!isRemovalConfirmed) {
@@ -323,23 +412,30 @@ void BrowserView::removeSelected() {
         removeButton.setButtonText(TRANS("Really delete?"));
         return;
     }
-    const bool wasRemoved = library.remove(*entry);
-    showPage(Page::presets);
+    const bool wasRemoved = amp != nullptr ? ampLibrary.remove(*amp) : library.remove(*preset);
+    showPage(shownPage);
     if (!wasRemoved) {
-        hint.setText(TRANS("The preset couldn't be deleted."), juce::dontSendNotification);
+        hint.setText(TRANS("The file couldn't be deleted."), juce::dontSendNotification);
     }
 }
 
-void BrowserView::showSavePanel(bool shouldShow) {
-    savePanel.setVisible(shouldShow);
+void BrowserView::showForm(juce::Component* form) {
+    savePanel.setVisible(form == &savePanel);
+    ampPanel.setVisible(form == &ampPanel);
     const bool isPresets = shownPage == Page::presets;
-    list.setVisible(!shouldShow);
-    hint.setVisible(!shouldShow);
-    useButton.setVisible(!shouldShow);
-    favouriteButton.setVisible(!shouldShow);
-    for (auto* button : {&saveButton, &removeButton, &importButton, &exportButton}) {
-        button->setVisible(isPresets && !shouldShow);
+    for (juce::Component* child : std::initializer_list<juce::Component*>{
+             &list, &hint, &useButton, &favouriteButton, &removeButton
+         }) {
+        child->setVisible(form == nullptr);
     }
+    for (auto* button : {&saveButton, &importButton, &exportButton}) {
+        button->setVisible(isPresets && form == nullptr);
+    }
+    renameButton.setVisible(!isPresets && form == nullptr);
+}
+
+void BrowserView::showSavePanel(bool shouldShow) {
+    showForm(shouldShow ? &savePanel : nullptr);
     if (shouldShow) {
         savePanel.open();
     }
@@ -411,6 +507,7 @@ juce::Colour BrowserView::colourOf(const model::BrowserItem& item) const {
                 return styleFor(unit->category).colour;
             }
         }
+        return styleFor(engine::UnitCategory::amp).colour; // A saved one.
     }
     return colours::accent;
 }
@@ -489,6 +586,7 @@ void BrowserView::resized() {
     searchField.setBounds(top);
     area.removeFromTop(gap);
     savePanel.setBounds(area);
+    ampPanel.setBounds(area);
 
     auto buttons = area.removeFromBottom(controlHeight);
     const std::array<juce::Component*, 6> buttonRow{
@@ -499,6 +597,7 @@ void BrowserView::resized() {
         button->setBounds(buttons.removeFromLeft(buttonWidth));
         buttons.removeFromLeft(gap);
     }
+    renameButton.setBounds(saveButton.getBounds()); // They are never shown together.
     hint.setBounds(area.removeFromBottom(hintHeight));
     list.setBounds(area);
 }

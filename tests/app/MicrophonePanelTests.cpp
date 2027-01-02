@@ -2,9 +2,11 @@
 #include "model/history/RigHistory.h"
 #include "plugin/AutomationParameter.h"
 #include "tests/support/TemporaryFolder.h"
+#include "tests/support/VisibleParts.h"
 #include "tests/support/WavBuilder.h"
 #include "ui/theme/ValtorLookAndFeel.h"
 #include "ui/units/MicrophonePanel.h"
+#include "ui/units/ParameterKnob.h"
 #include "ui/units/UnitEditor.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -260,12 +262,8 @@ TEST_CASE("A cabinet with a user's file shows no microphones", "[app][microphone
     REQUIRE(cabinet.rig.loadFile(cabinet.id, file));
     cabinet.show();
 
-    int knobs = 0;
-    for (const auto* child : cabinet.editor.getChildren()) {
-        knobs += dynamic_cast<const ui::ParameterKnob*>(child) != nullptr ? 1 : 0;
-    }
     CHECK(cabinet.panel() == nullptr);
-    CHECK(knobs == 3);
+    CHECK(tests::visibleParts<ui::ParameterKnob>(cabinet.editor).size() == 3);
     cabinet.rig.clearFile(cabinet.id);
     cabinet.show();
     CHECK(cabinet.panel() != nullptr);

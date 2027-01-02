@@ -2,6 +2,7 @@
 valtor_add_library(valtor_ui
     MainView.cpp
     browser/BrowserView.cpp
+    browser/SaveAmpPanel.cpp
     browser/SavePresetPanel.cpp
     chain/ChainLayout.cpp
     chain/ChainStrip.cpp
@@ -13,8 +14,10 @@ valtor_add_library(valtor_ui
     scenes/SceneBar.cpp
     theme/ValtorLookAndFeel.cpp
     units/CategoryStyle.cpp
+    units/ControlPages.cpp
     units/FileTexts.cpp
     units/MicrophonePanel.cpp
+    units/ParameterChoice.cpp
     units/ParameterEdits.cpp
     units/ParameterKnob.cpp
     units/SpeakerView.cpp
