@@ -273,7 +273,8 @@ TEST_CASE("A silent rig has no variations", "[model][variations][slow]") {
 
 TEST_CASE("Making variations can be cancelled", "[model][variations][slow]") {
     const Workshop workshop{defaultRig().units};
-    const std::stop_source source;
+    // NOLINTNEXTLINE(misc-const-correctness): MSVC can only stop one that can change.
+    std::stop_source source;
     source.request_stop();
 
     const auto set = makeVariations({.rig = workshop.rig.snapshot()}, source.get_token());
