@@ -9,6 +9,7 @@
 #include "ui/components/LevelControl.h"
 #include "ui/components/QualityControl.h"
 #include "ui/components/TunerView.h"
+#include "ui/modulators/ModulatorPanel.h"
 #include "ui/scenes/SceneBar.h"
 #include "ui/units/UnitEditor.h"
 
@@ -39,7 +40,7 @@ struct SoundSources {
 };
 
 /// The main screen: levels and tuner at the top, the scenes and the chain below,
-/// and the selected unit or the browser large at the bottom.
+/// and the selected unit, the modulators or the browser large at the bottom.
 class MainView final : public juce::Component, private juce::Timer {
 public:
     MainView(
@@ -57,6 +58,11 @@ public:
 
     /// Shows the browser in place of the selected unit.
     void setBrowserOpen(bool shouldBeOpen);
+
+    /// Shows the modulators in place of the selected unit.
+    void setModulatorsOpen(bool shouldBeOpen);
+
+    [[nodiscard]] ModulatorPanel& modulatorPanel() { return modulators; }
 
     void selectUnit(model::InstanceId id) { chain.showUnit(id); }
 
@@ -89,12 +95,14 @@ private:
     juce::TextButton redoButton;
     QualityControl quality;
     juce::TextButton browseButton;
+    juce::TextButton modulatorsButton;
     LevelControl input;
     LevelControl output;
     TunerView tuner;
     SceneBar scenes;
     ChainStrip chain;
     UnitEditor unitEditor;
+    ModulatorPanel modulators;
     BrowserView browser;
     juce::TooltipWindow tooltips{this};
 

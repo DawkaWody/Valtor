@@ -4,6 +4,7 @@
 #include "ui/theme/Colours.h"
 #include "ui/units/CategoryStyle.h"
 #include "ui/units/FileTexts.h"
+#include "ui/units/KnobMenu.h"
 
 #include <algorithm>
 #include <utility>
@@ -174,6 +175,8 @@ void UnitEditor::addKnob(const ParameterEdits& edits, const model::UnitInfo& uni
     knob->onEditStarted = [edits, index] { edits.begin(index); };
     knob->onValueChange = [edits, index](float value) { edits.change(index, value); };
     knob->onEditFinished = [edits, index] { edits.end(index); };
+    knob->setModulation(unit.modulation[static_cast<std::size_t>(index)]);
+    connectKnobMenu(*knob, edits, index);
     addAndMakeVisible(*knob);
     knobs.push_back({.index = index, .component = std::move(knob)});
 }
@@ -190,8 +193,10 @@ void UnitEditor::updateValues(const model::UnitInfo& unit) {
     onButton.setToggleState(!unit.isBypassed, juce::dontSendNotification);
     if (microphonePanel) {
         microphonePanel->setValues(unit.parameters);
+        microphonePanel->setModulation(unit.modulation);
     }
     for (const auto& [index, knob] : knobs) {
+        knob->setModulation(unit.modulation[static_cast<std::size_t>(index)]);
         if (!knob->isBeingDragged()) {
             knob->setValue(unit.parameters[static_cast<std::size_t>(index)]);
         }

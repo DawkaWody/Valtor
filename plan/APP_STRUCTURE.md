@@ -43,7 +43,7 @@ Valtor/
 │   ├── amp/                Preamp, tone stack and power amp sections
 │   ├── cab/                Cabinets, microphones, IR loading
 │   ├── neural/             NAM playback
-│   ├── modulators/         LFO, envelope follower, sequencer
+│   ├── modulators/         LFO, envelope follower and step sequencer, and the bank that runs them
 │   └── analysis/           Tuner, meters, spectrum
 ├── model/
 │   ├── rig/                Chain, splits, scenes
@@ -56,6 +56,7 @@ Valtor/
 │   ├── components/         Knobs, switches, meters
 │   ├── chain/              Strip and focus view
 │   ├── graph/              Cable view
+│   ├── modulators/         Editor for modulators and what they move
 │   ├── units/              Unit editors
 │   └── browser/
 ├── plugin/
@@ -119,6 +120,16 @@ Input > calibration > tuner tap > rig graph > master > output
 - Graphs too complex for the chain view show the unusual part as a single block that opens in the cable view.
 - Parallel paths are time-aligned automatically when units have different delays.
 
+### Modulators
+
+- A rig has up to 8 modulators, each moving up to 16 knobs. Switches and lists can't be moved.
+- `ModulatorBank` in `engine/modulators` holds the settings and calculates a new value every 32 samples. That count ignores the blocks of the host, so the block size doesn't change the sound. While modulators exist, `RigChain` plays in sections of at most that length. Without them it plays whole blocks, as before.
+- Each `UnitSlot` knows which modulators move its knobs and how far. It adds them to the position of the knob, where logarithmic knobs move by equal ratios, and hands the result to the unit, which smooths it like any other knob. The position that was set stays as it is.
+- Because this belongs to the unit, it follows the unit when that moves, is removed, undone or saved. Files store it with each unit under `modulation`, so they need no reference to units. `modulators` holds the settings by number.
+- The envelope follower hears the guitar where it enters the rig.
+- The tempo comes in as a `SongTime` for each block. The plugin gets it from the DAW. In the app, `MetronomePlayHead` stands in for a DAW and passes on the metronome's tempo, and its beats while something follows them. An exported take starts with a beat.
+- While a song plays, modulators in tempo depend only on the position in it, also the random shape. So every export is the same.
+
 ## 6. Threads
 
 | Thread | Work |
@@ -131,7 +142,7 @@ Input > calibration > tuner tap > rig graph > master > output
 
 An edit follows this path: the interface changes the rig, the loader prepares a new graph, and the audio thread switches to it with a short crossfade. Simple knob moves go straight to the audio thread through a lock-free queue.
 
-All scenes of a rig share its units, and every unit holds its knobs and switch for each scene. Switching only changes one number that the units read, so it needs no new graph and has no gap. An amp used in one scene only still has to be loaded, but costs no processor time while it is off.
+All scenes of a rig share its units, and every unit holds its knobs and switch for each scene. Switching only changes one number that the units read, so it needs no new graph and has no gap. Modulators and what they move are the same in all scenes. An amp used in one scene only still has to be loaded, but costs no processor time while it is off.
 
 ## 7. Plugin automation
 
@@ -143,6 +154,8 @@ DAWs work best with a fixed parameter list, but a Valtor rig can change at any t
 Knobs in automation slots are the same in all scenes, so selecting a scene never moves another parameter.
 
 Assignments are saved with the rig.
+
+Modulators move a knob around the value that the DAW sends. The DAW never sees the movement.
 
 ## 8. Where user data lives
 

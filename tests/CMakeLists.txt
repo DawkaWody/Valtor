@@ -150,6 +150,7 @@ valtor_add_strict_sources(valtor_app_tests
     app/TakePlayerTests.cpp
     app/TakeRecorderTests.cpp
     app/MicrophonePanelTests.cpp
+    app/ModulatorPanelTests.cpp
     app/ModulatorTempoTests.cpp
     app/PracticePanelTests.cpp
     ../standalone/practice/BeatLights.cpp

@@ -3,6 +3,7 @@
 #include "engine/cab/MicrophoneParameters.h"
 #include "engine/core/ParameterPosition.h"
 #include "ui/units/CategoryStyle.h"
+#include "ui/units/KnobMenu.h"
 
 #include <algorithm>
 #include <utility>
@@ -69,6 +70,7 @@ MicrophonePanel::MicrophonePanel(
     );
     connectSpeakerView();
     setValues(unit.parameters);
+    setModulation(unit.modulation);
     showPage(Page::microphone1);
 }
 
@@ -111,6 +113,7 @@ MicrophonePanel::makeKnob(int index, const juce::String& shortName, juce::Colour
     knob->onEditStarted = [this, index] { edits.begin(index); };
     knob->onValueChange = [this, index](float value) { edits.change(index, value); };
     knob->onEditFinished = [this, index] { edits.end(index); };
+    connectKnobMenu(*knob, edits, index);
     addChildComponent(*knob);
     return {.index = index, .component = std::move(knob)};
 }
@@ -194,6 +197,18 @@ void MicrophonePanel::setValues(std::span<const float> values) {
     }
     update(cabinetKnobs);
     linedUpButton.setToggleState(valueOf(linedUp) >= switchedOnFrom, juce::dontSendNotification);
+}
+
+void MicrophonePanel::setModulation(std::span<const model::KnobModulation> modulation) {
+    const auto update = [modulation](const std::vector<Knob>& knobs) {
+        for (const auto& knob : knobs) {
+            knob.component->setModulation(modulation[static_cast<std::size_t>(knob.index)]);
+        }
+    };
+    for (const auto& target : microphones) {
+        update(target.knobs);
+    }
+    update(cabinetKnobs);
 }
 
 void MicrophonePanel::showPage(Page newPage) {
