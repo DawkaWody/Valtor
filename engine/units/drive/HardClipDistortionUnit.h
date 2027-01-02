@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/core/Unit.h"
+#include "engine/dsp/DiodeSwitch.h"
 #include "engine/dsp/OnePoleHighPass.h"
 #include "engine/dsp/OnePoleLowPass.h"
 #include "engine/dsp/OpAmpGainStage.h"
@@ -14,7 +15,7 @@ namespace valtor::engine {
 /// everything above the voltage of two diodes.
 class HardClipDistortionUnit final : public Unit {
 public:
-    enum Parameter : int { distortion, tone, level };
+    enum Parameter : int { distortion, tone, level, diodes };
 
     HardClipDistortionUnit() noexcept;
 
@@ -34,13 +35,15 @@ private:
 
         void prepare(double sampleRate) noexcept;
         void reset() noexcept;
-        void setKnobs(double newFeedbackOhms, double newToneOhms) noexcept;
+        void
+        setKnobs(double newFeedbackOhms, double newToneOhms, const DiodePair& newDiodes) noexcept;
         [[nodiscard]] double process(double input) noexcept;
 
         int factor;
         Oversampler oversampler;
         OpAmpGainStage gainStage;
         OnePoleHighPass couplingCapacitor;
+        DiodePair diodes = diodePair(DiodeKind::silicon);
         double diodeVolts = 0.0;
         OnePoleLowPass toneFilter;
     };
@@ -52,6 +55,7 @@ private:
     SmoothedValue feedbackOhms;
     SmoothedValue toneOhms;
     SmoothedValue levelGain;
+    DiodeSwitch diodeSwitch;
 };
 
 } // namespace valtor::engine

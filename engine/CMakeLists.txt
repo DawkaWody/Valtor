@@ -26,6 +26,7 @@ valtor_add_library(valtor_engine
     dsp/DelayTimeFade.cpp
     dsp/DotProduct.cpp
     dsp/FeedbackDelayNetwork.cpp
+    dsp/DiodeSwitch.cpp
     dsp/FeedbackDiodeClipper.cpp
     dsp/OpAmpGainStage.cpp
     dsp/Oversampler.cpp

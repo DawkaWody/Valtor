@@ -6,21 +6,14 @@
 
 namespace valtor::engine {
 
-namespace {
-
-// 1N4148 values from the diode maker Nexperia's SPICE model, at room temperature.
-constexpr double saturationAmperes = 4.352e-9;
-constexpr double thermalVolts = 0.02585;
-constexpr double emissionCoefficient = 1.906;
-constexpr double diodeSlopeVolts = emissionCoefficient * thermalVolts;
-
-} // namespace
-
-double diodePairVolts(double amperes, double conductance, double guessVolts) noexcept {
+double diodePairVolts(
+    double amperes, double conductance, double guessVolts, const DiodePair& diodes
+) noexcept {
     constexpr int maximumIterations = 10;
     // Newton's error shrinks quadratically, so the last step leaves about 0.1 uV.
     constexpr double toleranceVolts = 1e-4;
-    constexpr double pairAmperes = 2.0 * saturationAmperes;
+    const double pairAmperes = 2.0 * diodes.saturationAmperes;
+    const double diodeSlopeVolts = diodes.slopeVolts;
 
     // The circuit is symmetrical, so only positive currents need solving:
     // conductance * v + pairAmperes * sinh(v / diodeSlopeVolts) = current
@@ -81,7 +74,8 @@ double FeedbackDiodeClipper::process(double inputVolts) noexcept {
     diodeVolts = diodePairVolts(
         current + capacitorConductance * diodeVolts,
         feedbackConductance + capacitorConductance,
-        guess
+        guess,
+        diodes
     );
     return inputVolts + diodeVolts;
 }
